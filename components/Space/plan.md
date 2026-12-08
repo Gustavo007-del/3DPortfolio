@@ -4,7 +4,7 @@ Visitors entering the house should recognize it as Shijil’s portfolio, see the
 
 ## First milestone — the entrance and Island wall
 
-- [ ] **Feature three projects at the entrance.** Draw titles and destinations from `lib/portfolioData.ts`. Use a supplier row from Shopify, a field-workflow frame from TechFix, and a recognizable island silhouette as the three thumbnails. Label them “ML workflow”, “Mobile operations”, and “Interactive 3D”. Each opens its exhibit directly. Scrolling still starts the guided tour.
+- [ ] **Feature three projects at the entrance.** Draw titles and destinations from `lib/portfolioData.ts`. Use a supplier row from Shopify, a field-workflow frame from Tex Fix, and a recognizable island silhouette as the three thumbnails. Label them “ML workflow”, “Mobile operations”, and “Interactive 3D”. Each opens its exhibit directly. Scrolling still starts the guided tour.
 - [ ] **Compose the Island wall around its footage.** Set the camera framing, lettering position, and decorative print spacing together. Give the display one short outcome and one “Open project” action. On narrow screens, place the caption below the video and keep the action within reach.
 - [ ] **Check the pilot before rolling it out.** On desktop and a portrait phone, enter from the first room, open each featured exhibit, return, and scroll onward. Capture the Island wall in both layouts. Its title, video, action, and navigation should each have clear space. Check keyboard focus and touch activation.
 

@@ -9,6 +9,8 @@ export type Project = {
   role: string;
   outcome: string;
   caseStudy: string;
+  decision: string;
+  category?: string;
   highlights: string[];
   tags: string[];
   coordinates: string;
@@ -19,7 +21,7 @@ export type Project = {
 };
 
 export const profile = {
-  name: "Shijil P",
+  name: "Asa Shijil",
   role: "Full-Stack Developer & Creative Technologist",
   tagline: "Charting backend systems by day, uncharted 3D islands by night.",
   location: "Kozhikode, Kerala, India",
@@ -50,6 +52,8 @@ export const skills: Skill[] = [
 export const projects: Project[] = [
   {
     slug: "shopify-product-classifier",
+    decision: "Run MiniLM on supplier text first. Only uncertain matches need the OpenCLIP image pass, which concentrates the heavier inference on rows that need more evidence.",
+    category: "ML workflow",
     demoVideo: "/videos/projects/shopify-product-classifier.webm",
     title: "Shopify Product Taxonomy Classifier",
     description:
@@ -65,6 +69,9 @@ export const projects: Project[] = [
   },
   {
     slug: "3d-island-portfolio",
+    link: "/Nwisland",
+    decision: "Render the island in WebGL and place chapter content in HTML. Camera movement can guide the journey while links and contact details remain ordinary interactive elements.",
+    category: "Interactive 3D",
     demoVideo: "/videos/projects/island-tour-24fps.mp4",
     title: "3D Island Portfolio",
     description:
@@ -80,8 +87,11 @@ export const projects: Project[] = [
   },
   {
     slug: "texfix-mobile-app",
-    demoVideo: "/videos/projects/techfix-field-operations.mp4",
-    title: "TechFix Field Operations",
+    link: "https://play.google.com/store/apps/details?id=com.shijil.py.texfixapp&pcampaignid=web_share",
+    decision: "Put attendance and spare requests in the Expo app and keep approvals in the Django API. Technicians can record work in the field while administrators review the same records.",
+    category: "Mobile operations",
+    demoVideo: "/videos/projects/tex-fix-field-operations.mp4",
+    title: "Tex Fix Field Operations",
     description:
       "A field operations system pairing an Expo mobile app with a Django REST backend for technician attendance, location sessions, courier operations, and spare parts workflows.",
     role: "Mobile and backend development",
@@ -95,6 +105,7 @@ export const projects: Project[] = [
   },
   {
     slug: "movie-booking-system",
+    decision: "Store each screening separately from the film. One movie can run at several theaters, with its own screen, time and price for each showing.",
     demoVideo: "/videos/projects/movie-show-booking.mp4",
     title: "Movie Show Booking",
     description:
@@ -109,6 +120,8 @@ export const projects: Project[] = [
   },
   {
     slug: "movie-wishlist",
+    demoVideo: "/videos/projects/movie-wishlist.mp4",
+    decision: "Scope favorites to the signed-in user. People can share the same searchable catalogue while keeping separate watchlists.",
     title: "Movie Wishlist",
     description:
       "A Django movie catalogue with detail pages, user accounts, editable profiles, and personal favorite-movie lists.",
@@ -122,6 +135,8 @@ export const projects: Project[] = [
   },
   {
     slug: "image-to-3d-surface-visualizer",
+    demoVideo: "/videos/projects/image-to-3d-surface-visualizer.mp4",
+    decision: "Displace mesh vertices in a shader using image luminance. Changing the height control updates the surface while the visitor orbits it.",
     title: "Image to 3D Surface Visualizer",
     description:
       "A browser tool that turns image luminance into a GPU-displaced 3D surface, with live height-map, lighting, smoothing, and color controls.",
@@ -135,6 +150,8 @@ export const projects: Project[] = [
   },
   {
     slug: "worker-inventory-api",
+    demoVideo: "/videos/projects/worker-inventory-api.mp4",
+    decision: "Attach photos and an approval status to usage submissions. A reviewer can check the evidence alongside the worker’s stock record.",
     title: "Worker Inventory & Attendance API",
     description:
       "A Django REST backend for worker stock assignments, photo-backed usage reports, shipment receipts, and GPS-stamped attendance.",
@@ -148,6 +165,8 @@ export const projects: Project[] = [
   },
   {
     slug: "natuvipani-farmer-app",
+    demoVideo: "/videos/projects/natuvipani-farmer-app.mp4",
+    decision: "Bring agricultural information and services together in a mobile app so farmers can access both from the same place.",
     title: "Natuvipani Farmer App",
     description:
       "A farmer-focused mobile app designed to make everyday agricultural information and services easier to access.",
@@ -160,6 +179,9 @@ export const projects: Project[] = [
   },
   {
     slug: "kandakalankavu",
+    demoVideo: "/videos/projects/kandakalankavu-walkthrough.mp4",
+    link: "https://www.kandakalankavu.com",
+    decision: "Organize the community’s identity and information in one dedicated website, giving visitors a single destination to explore.",
     title: "Kandakalankavu",
     description:
       "A dedicated digital experience for Kandakalankavu, bringing its identity and information together in a clear, accessible space.",

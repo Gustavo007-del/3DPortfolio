@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import ProjectIndex from "@/components/Projects/ProjectIndex";
 
 export const metadata: Metadata = {
-  title: "Selected Projects | Shijil P",
-  description: "Selected full-stack, mobile, and interactive projects by Shijil P.",
+  title: "Selected Projects | Asa Shijil",
+  description: "Selected full-stack, mobile, and interactive projects by Asa Shijil.",
 };
 
 export default function ProjectsPage() {

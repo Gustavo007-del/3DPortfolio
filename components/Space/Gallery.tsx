@@ -7,14 +7,25 @@ import { Environment } from "@react-three/drei";
 import * as THREE from "three";
 import { projects, type Project } from "@/lib/portfolioData";
 import styles from "./Gallery.module.css";
+import ExhibitGuide from "./ExhibitGuide";
 import GardenHall from "./GardenHall";
 import GalleryArchitecture from "./GalleryArchitecture";
+import Cabinetry from "./Cabinetry";
 import DecorativePhotos from "./DecorativePhotos";
 import { houseCameraPath, cameraEase } from "./cameraPath";
 import displayMounts from "@/public/models/house-gallery/mounts.json";
 import { ROOMS, roomFor, safeHousePosition } from "./houseLayout";
 
 const WORK = projects;
+const entranceCards = ["kandakalankavu", "3d-island-portfolio", "texfix-mobile-app"].map(slug => {
+  const project = projects.find(item => item.slug === slug)!;
+  return { slug, title: project.title, href: project.link!, caption: project.category ?? "Temple website" };
+}).concat({
+  slug: "solar-care",
+  title: "Solar Care",
+  href: "https://play.google.com/store/apps/details?id=com.solarcare.app&pcampaignid=web_share",
+  caption: "Android app",
+});
 const HALL_END = -Math.max(20, Math.ceil(WORK.length / 2) * 7 + 5);
 const START = new THREE.Vector3(3.4, 2.65, 0.8);
 const INTRO = new THREE.Vector3(2.6, 2.65, 3.1);
@@ -28,13 +39,23 @@ function positionFor(index: number) {
   return { x: mount.position[0], z: mount.position[2], side };
 }
 
-function focusPose(index: number): Pose {
+// Leave the picture-hanging bay on the opposite side of the exhibit text.
+function plaqueSide(index: number) {
+  return [0, 2, 5].includes(index) ? 1 : -1;
+}
+
+function focusPose(index: number, aspect = 1.7): Pose {
   const mount = displayMounts[index];
   const [x, y, z] = mount.position;
+  const compact = aspect < 1;
+  const offset = compact ? 0 : plaqueSide(index) * 1.45;
+  const distance = compact ? Math.max(5.4, 4.5 / aspect) : Math.max(5.8, 7.4 / aspect);
+  const centerX = x + Math.cos(mount.rotation) * offset;
+  const centerZ = z - Math.sin(mount.rotation) * offset;
   // Local +Z is the inward-facing wall normal, including end-wall mounts.
   return {
-    position: new THREE.Vector3(x + Math.sin(mount.rotation) * 5.4, 2.65, z + Math.cos(mount.rotation) * 5.4),
-    target: new THREE.Vector3(x, y, z),
+    position: new THREE.Vector3(centerX + Math.sin(mount.rotation) * distance, 2.65, centerZ + Math.cos(mount.rotation) * distance),
+    target: new THREE.Vector3(centerX, compact ? y - .85 : y, centerZ),
   };
 }
 
@@ -137,7 +158,7 @@ function WallPlaque({ project, index, open }: { project: Project; index: number;
     return map;
   }, [project, index]);
   useEffect(() => () => texture.dispose(), [texture]);
-  return <mesh position={[(index === 5 ? 1 : -1) * 4.56, 1.8, .1]} onClick={event => { event.stopPropagation(); open(); }}>
+  return <mesh position={[plaqueSide(index) * 4.56, 1.8, .1]} onClick={event => { event.stopPropagation(); open(); }}>
     <planeGeometry args={[2.95, 3.23]} />
     <meshBasicMaterial map={texture} transparent depthWrite={false} toneMapped={false} />
   </mesh>;
@@ -154,8 +175,20 @@ function Display({ project, index, wallPlayback, active, hovered, onHover, onSel
     texture.colorSpace = THREE.SRGBColorSpace;
     return texture;
   }, [videoReady]);
+  useEffect(() => {
+    if (!project.demoVideo) return;
+    const image = new Image();
+    image.onload = () => {
+      const canvas = poster.texture.image as HTMLCanvasElement;
+      canvas.getContext("2d")?.drawImage(image, 0, 0, canvas.width, canvas.height);
+      poster.texture.needsUpdate = true;
+    };
+    image.src = `/exhibits/${project.slug}.jpg`;
+    return () => { image.onload = null; };
+  }, [poster, project]);
   const lastPaint = useRef(0);
   const lastMediaCheck = useRef(0);
+  const projected = useMemo(() => new THREE.Vector3(), []);
   const loadRequested = useRef(false);
   const [burst, setBurst] = useState(0);
   useEffect(() => {
@@ -171,13 +204,16 @@ function Display({ project, index, wallPlayback, active, hovered, onHover, onSel
     const now = clock.elapsedTime * 1000;
     const nearby = Math.hypot(camera.position.x - x, camera.position.z - z) < 10;
     const video = videoRef.current;
-    if (video && now - lastMediaCheck.current > 700) {
+    if (video && now - lastMediaCheck.current > 200) {
       lastMediaCheck.current = now;
-      if (wallPlayback && (nearby || hovered) && !loadRequested.current) { video.preload = "auto"; video.load(); loadRequested.current = true; }
-      if (videoReady && wallPlayback && !document.hidden && (nearby || hovered)) { if (video.paused) void video.play().catch(() => {}); }
+      projected.set(x, displayMounts[index].position[1], z).project(camera);
+      const visible = nearby && Math.abs(projected.x) < 1 && Math.abs(projected.y) < 1 && Math.abs(projected.z) < 1;
+      const play = wallPlayback && visible && !reduced && !document.hidden;
+      if (play && !loadRequested.current) { video.preload = "auto"; video.load(); loadRequested.current = true; }
+      if (videoReady && play) { if (video.paused) void video.play().catch(() => {}); }
       else if (!video.paused) video.pause();
     }
-    if (!videoReady && !reduced && nearby && now - lastPaint.current > (active || hovered ? 140 : 400)) { poster.paint(now); poster.texture.needsUpdate = true; lastPaint.current = now; }
+    if (!project.demoVideo && !reduced && nearby && now - lastPaint.current > (active || hovered ? 140 : 400)) { poster.paint(now); poster.texture.needsUpdate = true; lastPaint.current = now; }
   });
   useEffect(() => () => poster.texture.dispose(), [poster]);
   useEffect(() => () => videoTexture?.dispose(), [videoTexture]);
@@ -187,7 +223,7 @@ function Display({ project, index, wallPlayback, active, hovered, onHover, onSel
   const scale = mount.width / 5.46;
   return <group position={[x, mount.position[1] - 1.8 * scale, z]} rotation={[0, mount.rotation, 0]} scale={scale}>
     <mesh position={[0, 1.8, 0.03]} onClick={event => { event.stopPropagation(); onSelect(index); }} onPointerOver={onPointerOver} onPointerOut={onPointerOut}>
-      <planeGeometry args={[5.46, 3.08]} /><meshBasicMaterial map={videoReady && videoTexture ? videoTexture : poster.texture} toneMapped={false} />
+      <planeGeometry args={[5.46, 3.08]} /><meshBasicMaterial map={videoReady && videoTexture && !reduced ? videoTexture : poster.texture} toneMapped={false} />
     </mesh>
     <WallPlaque project={project} index={index} open={() => onSelect(index)} />
     <FrameGlow active={hovered || active} reduced={reduced} />
@@ -227,7 +263,8 @@ function FloorPoint({ index, onClick }: { index: number; onClick: (index: number
 }
 
 function GalleryCamera({ mode, selected, explorePose, reduced, introDone, onIntroDone, mobileMove }: { mode: Mode; selected: number | null; explorePose: React.MutableRefObject<Pose>; reduced: boolean; introDone: boolean; onIntroDone: () => void; mobileMove: React.MutableRefObject<{ forward: number; side: number }> }) {
-  const { camera, gl } = useThree();
+  const { camera, gl, size } = useThree();
+  const aspect = size.width / size.height;
   const desired = useRef<Pose>({ position: START.clone(), target: new THREE.Vector3(-1, 3.55, 13.8) });
   const direction = useRef(new THREE.Vector3(0, 0, -1));
   const keys = useRef(new Set<string>());
@@ -243,7 +280,7 @@ function GalleryCamera({ mode, selected, explorePose, reduced, introDone, onIntr
   const scrollPosition = useRef(0);
   useEffect(() => { camera.position.copy(START); camera.lookAt(-1, 3.55, 13.8); }, [camera]);
   useEffect(() => {
-    const down = (event: KeyboardEvent) => { if (["INPUT", "TEXTAREA", "SELECT"].includes((event.target as HTMLElement)?.tagName)) return; keys.current.add(event.key.toLowerCase()); if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(event.key.toLowerCase())) event.preventDefault(); };
+    const down = (event: KeyboardEvent) => { if ((event.target as HTMLElement)?.closest("button,a,input,textarea,select,dialog")) return; keys.current.add(event.key.toLowerCase()); if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(event.key.toLowerCase())) event.preventDefault(); };
     const up = (event: KeyboardEvent) => keys.current.delete(event.key.toLowerCase());
     window.addEventListener("keydown", down); window.addEventListener("keyup", up);
     return () => { window.removeEventListener("keydown", down); window.removeEventListener("keyup", up); };
@@ -259,7 +296,7 @@ function GalleryCamera({ mode, selected, explorePose, reduced, introDone, onIntr
   useEffect(() => {
     if (mode === "focus" && selected !== null) {
       if (previousMode.current === "explore") explorePose.current = { position: camera.position.clone(), target: target.current.clone() };
-      desired.current = focusPose(selected);
+      desired.current = focusPose(selected, aspect);
     } else if (mode === "explore") {
       desired.current = { position: explorePose.current.position.clone(), target: explorePose.current.target.clone() };
       direction.current.copy(desired.current.target).sub(desired.current.position).normalize();
@@ -273,7 +310,7 @@ function GalleryCamera({ mode, selected, explorePose, reduced, introDone, onIntr
       }
     }
     previousMode.current = mode;
-  }, [mode, selected, explorePose, camera]);
+  }, [mode, selected, explorePose, camera, aspect]);
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.05);
     if (mode === "intro" && !introDone) {
@@ -291,8 +328,8 @@ function GalleryCamera({ mode, selected, explorePose, reduced, introDone, onIntr
         lastScroll.current = chapter;
         flight.current = null;
         const index = Math.min(WORK.length, Math.floor(scroll));
-        const a = index === 0 ? { position: INTRO.clone(), target: new THREE.Vector3(-1, 3.55, 13.8) } : focusPose(index - 1);
-        const b = index >= WORK.length ? a : focusPose(index);
+        const a = index === 0 ? { position: INTRO.clone(), target: new THREE.Vector3(-1, 3.55, 13.8) } : focusPose(index - 1, aspect);
+        const b = index >= WORK.length ? a : focusPose(index, aspect);
         const t = THREE.MathUtils.smoothstep(scroll - index, 0.12, 0.88);
         if (scrollPath.current?.index !== index) scrollPath.current = { index, path: houseCameraPath(a.position, b.position) };
         if (a.position.distanceToSquared(b.position) < 0.000001) desired.current.position.copy(a.position);
@@ -310,7 +347,7 @@ function GalleryCamera({ mode, selected, explorePose, reduced, introDone, onIntr
         direction.current.copy(desired.current.target).sub(desired.current.position).normalize();
         if (chapter > 5 && chapter < 7) {
           const entering = chapter <= 6;
-          const project = focusPose(entering ? 4 : 5);
+          const project = focusPose(entering ? 4 : 5, aspect);
           const t = THREE.MathUtils.smoothstep(entering ? chapter - 5 : 7 - chapter, .05, .86);
           const doorway = new THREE.Vector3(18.2, 2.65, -2.5);
           const inside = new THREE.Vector3(18.2, 2.65, 4);
@@ -383,7 +420,7 @@ function Scene({ ready, onReady, mode, selected, hovered, setHovered, select, ex
   return <>
     <ExhibitionArchitecture quality={quality} />
     <GardenHall quality={quality} />
-    <Suspense fallback={null}><GalleryArchitecture /><DecorativePhotos />{!ready && <OpeningFrame onReady={onReady}/>}</Suspense>
+    <Suspense fallback={null}><GalleryArchitecture /><DecorativePhotos /><Cabinetry reduced={reduced} enabled={mode === "explore"}/>{!ready && <OpeningFrame onReady={onReady}/>}</Suspense>
     {WORK.map((project, index) => <Display wallPlayback={mode !== "focus"} key={project.slug} project={project} index={index} active={selected === index} hovered={hovered === index} onHover={setHovered} onSelect={select} reduced={reduced} />)}
     {WORK.map((project, index) => <FloorPoint key={project.slug} index={index} onClick={select} />)}
     {ready && <GalleryCamera mode={mode} selected={selected} explorePose={explorePose} reduced={reduced} introDone={introDone} onIntroDone={onIntroDone} mobileMove={mobileMove} />}
@@ -407,14 +444,20 @@ export default function Gallery() {
   const [quality, setQuality] = useState(true);
   const explorePose = useRef<Pose>({ position: INTRO.clone(), target: new THREE.Vector3(-1, 3.55, 13.8) });
   const mobileMove = useRef({ forward: 0, side: 0 });
-  const select = useCallback((index: number) => { setSelected(index); setMode("focus"); }, []);
-  const back = useCallback(() => { setSelected(null); setMode("explore"); }, []);
+  const opener = useRef<HTMLElement | null>(null);
+  const select = useCallback((index: number) => {
+    if (selected === null) opener.current = document.activeElement as HTMLElement;
+    setSelected(index);
+    setMode("focus");
+  }, [selected]);
+  const back = useCallback(() => { setSelected(null); setMode("explore"); requestAnimationFrame(() => opener.current?.focus({ preventScroll: true })); }, []);
   const skip = useCallback(() => { setIntroDone(true); explorePose.current = { position: INTRO.clone(), target: new THREE.Vector3(-1, 3.55, 13.8) }; setMode("explore"); }, []);
   useEffect(() => { if (introDone && mode === "intro") setMode("explore"); }, [introDone, mode]);
   useEffect(() => { const query = window.matchMedia("(max-width: 700px), (prefers-reduced-motion: reduce)"); const update = () => setQuality(!query.matches); update(); query.addEventListener("change", update); return () => query.removeEventListener("change", update); }, []);
 
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
+      if (document.querySelector("dialog[open]")) return;
       if (event.key === "Escape" && mode === "focus") back();
       if (mode === "focus" && selected !== null && event.key === "ArrowRight") select((selected + 1) % WORK.length);
       if (mode === "focus" && selected !== null && event.key === "ArrowLeft") select((selected - 1 + WORK.length) % WORK.length);
@@ -427,29 +470,47 @@ export default function Gallery() {
     document.body.style.overflow = "hidden";
     return () => { document.body.style.overflow = previous; };
   }, [mode]);
+  const [chapter, setChapter] = useState(0);
+  useEffect(() => {
+    if (!ready) return;
+    function readChapter() {
+      const first = document.querySelector<HTMLElement>("[data-project-index]");
+      if (first) setChapter(Math.round(window.scrollY / Math.max(1, first.offsetHeight)));
+    }
+    readChapter();
+    window.addEventListener("scroll", readChapter, { passive: true });
+    return () => window.removeEventListener("scroll", readChapter);
+  }, [ready]);
+  const chapterProject = chapter === 0 || chapter === 6 ? null : chapter - (chapter > 6 ? 2 : 1);
+  const guideIndex = selected ?? (chapterProject !== null && chapterProject < WORK.length ? chapterProject : null);
   const current = selected === null ? null : WORK[selected];
   return <main className={styles.gallery}>
     <Canvas className={styles.canvas} dpr={quality ? [1, 1.5] : [1, 1.1]} shadows={quality} camera={{ position: [0, 2.65, 12], fov: 62, near: 0.1, far: 90 }} onCreated={({ gl }) => { gl.outputColorSpace = THREE.SRGBColorSpace; gl.shadowMap.type = THREE.PCFSoftShadowMap; }} gl={{ powerPreference: "high-performance", antialias: quality, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.18 }}>
       <Scene ready={ready} onReady={reveal} mode={mode} selected={selected} hovered={hovered} setHovered={setHovered} select={select} explorePose={explorePose} reduced={reduced} introDone={introDone} onIntroDone={() => setIntroDone(true)} mobileMove={mobileMove} quality={quality} />
     </Canvas>
-    {!ready && <div className={styles.entryLoader} role="status"><span>The Creative House</span><strong>Preparing the gallery</strong><i aria-hidden="true" /></div>}
+    {!ready && <div className={styles.entryLoader} role="status"><span>The Creative House</span><strong>Preparing the gallery</strong><i aria-hidden="true" /><Link href="/projects">All projects ↗</Link></div>}
     {ready && <>
     <div className={styles.grain} aria-hidden="true" />
     <div className={styles.storyTrack} aria-label="The story behind the work" style={{ visibility: mode === "focus" ? "hidden" : "visible" }}>
-      <section className={styles.storyChapter}><div><span className={styles.kicker}>SHIJIL P / THE CREATIVE HOUSE</span><h1>Projects<br /><em>I’ve built.</em></h1><p>I’m Shijil. Each screen in this house features one of my projects. Select a screen to see what I built and how it works.</p><span className={styles.scrollCue}>SCROLL TO THE FIRST PROJECT ↓</span></div><span className={styles.chapterNumber}>00</span></section>
-      {WORK.map((project, index) => <Fragment key={project.slug}><section className={`${styles.storyChapter} ${styles.wallChapter}`}><div><span className={styles.kicker}>{String(index + 1).padStart(2, "0")} / {roomFor(index).name}</span><h2>{project.title}</h2><p>{project.outcome}</p><span className={styles.storyTags}>{project.tags.slice(0, 3).join(" / ")}</span><button aria-label={`Open project: ${project.title}`} onClick={() => select(index)}><span className={styles.projectCue} aria-hidden="true" />Open project ↗</button></div><span className={styles.chapterNumber}>{String(index + 1).padStart(2, "0")}</span></section>{index === 4 && <section className={styles.storyChapter} aria-label="Glass garden hall"><div><span className={styles.kicker}>THE GLASS GARDEN HALL</span></div></section>}</Fragment>)}
+      <section className={styles.storyChapter}><div><span className={styles.kicker}>ASA SHIJIL / THE CREATIVE HOUSE</span><h1>Projects<br /><em>I’ve built.</em></h1><p>I’m Asa Shijil. I build software for field teams, machine learning workflows, and interactive worlds.</p><div className={styles.featured}>{entranceCards.map(card => (
+        <Link key={card.slug} href={card.href} target={card.href.startsWith("https:") ? "_blank" : undefined} rel="noopener noreferrer">
+          <span className={styles.preview}><img src={`/exhibits/${card.slug}.jpg`} alt="" /></span>
+          <strong>{card.title}</strong><small>{card.caption} ↗</small>
+        </Link>
+      ))}</div><div className={styles.entryChoices}><button onClick={()=>document.querySelector("[data-project-index]")?.scrollIntoView({behavior: reduced ? "instant" : "smooth"})}>Guided tour ↓</button><Link href="/projects">Browse projects ↗</Link></div></div><span className={styles.chapterNumber}>00</span></section>
+      {WORK.map((project, index) => <Fragment key={project.slug}><section data-project-index={index} className={`${styles.storyChapter} ${styles.wallChapter}`}><div><span className={styles.kicker}>{String(index + 1).padStart(2, "0")} / {roomFor(index).name}</span><h2>{project.title}</h2><p>{project.outcome}</p><span className={styles.storyTags}>{project.tags.slice(0, 3).join(" / ")}</span><button aria-label={`Open project: ${project.title}`} onClick={() => select(index)}><span className={styles.projectCue} aria-hidden="true" />Open project ↗</button></div><span className={styles.chapterNumber}>{String(index + 1).padStart(2, "0")}</span></section>{index === 4 && <section className={styles.storyChapter} aria-label="Glass garden hall"><div><span className={styles.kicker}>THE GLASS GARDEN HALL</span></div></section>}</Fragment>)}
       <section className={styles.storyChapter}><div><span className={styles.kicker}>THE GARDEN ROOM · A MOMENT TO PAUSE</span><h2>Look out.<br /><em>Imagine what’s next.</em></h2><p>Take in the light, the view, and the ideas you’ve just walked through.</p><span className={styles.storyTags}>THE ISLAND · THE WORK · WHAT COMES NEXT</span></div><span className={styles.chapterNumber}>↗</span></section>
       <section className={styles.storyChapter}><div><span className={styles.kicker}>THE CONVERSATION ROOM</span><h2>Your idea.<br /><em>Our next chapter.</em></h2><p>Have a product in mind, a problem to solve, or something worth building? Let’s talk.</p><a href="mailto:shijilkt27@gmail.com">Start a conversation ↗</a><a className={styles.contactPhone} href="tel:+919061444017">+91 90614 44017</a></div></section>
     </div>
-    <header className={styles.topbar}><Link className={styles.brand} href="/Nwisland">SHIJIL<span>.DEV</span></Link><span className={styles.index}>SHIJIL’S PROJECT GALLERY</span><Link className={styles.exit} href="/Nwisland">Island ↗</Link></header>
-    {mode === "intro" && <section className={styles.welcome} aria-label="Gallery introduction"><span className={styles.kicker}>WELCOME TO THE EXHIBITION</span><h1>Ideas made<br /><em>tangible.</em></h1><p>Explore projects I’ve built. Scroll through the house, then select a wall display to open its project.</p><button onClick={skip}>Enter gallery <span>↗</span></button><button className={styles.skip} onClick={skip}>Skip intro</button></section>}
+    <header className={styles.topbar}><Link className={styles.brand} href="/Nwisland">SHIJIL<span>.DEV</span></Link><span className={styles.index}>ASA SHIJIL’S PROJECT GALLERY</span><Link className={styles.exit} href="/Nwisland">Island ↗</Link></header>
+    {mode === "intro" && <section className={styles.welcome} aria-label="Gallery introduction"><span className={styles.kicker}>WELCOME TO THE EXHIBITION</span><h1>Ideas made<br /><em>tangible.</em></h1><p>Explore projects I’ve built. Scroll through the house, then select a wall display to open its project.</p><button onClick={skip}>Guided tour <span>↗</span></button><Link className={styles.skip} href="/projects">Browse projects ↗</Link></section>}
     {mode === "explore" && <>
       <div className={styles.exploreInfo}><span className={styles.kicker}>SELECTED WORK · {String(WORK.length).padStart(2, "0")} EXHIBITS</span><h1>Explore the work.</h1><p>Choose a display or use the project guide.</p></div>
       <div className={styles.hints}><span>W A S D / ARROWS · MOVE</span><span>DRAG · LOOK AROUND</span><span>SELECT A SCREEN · FOCUS</span></div>
       <div className={styles.mobileControls}><div><button aria-label="Move forward" onPointerDown={() => mobileMove.current.forward = 1} onPointerUp={() => mobileMove.current.forward = 0} onPointerLeave={() => mobileMove.current.forward = 0}>↑</button><button aria-label="Move backward" onPointerDown={() => mobileMove.current.forward = -1} onPointerUp={() => mobileMove.current.forward = 0} onPointerLeave={() => mobileMove.current.forward = 0}>↓</button></div><div><button aria-label="Move left" onPointerDown={() => mobileMove.current.side = -1} onPointerUp={() => mobileMove.current.side = 0} onPointerLeave={() => mobileMove.current.side = 0}>←</button><button aria-label="Move right" onPointerDown={() => mobileMove.current.side = 1} onPointerUp={() => mobileMove.current.side = 0} onPointerLeave={() => mobileMove.current.side = 0}>→</button></div></div>
     </>}
-    {mode === "focus" && current && selected !== null && <section className={styles.focus} aria-label={`${current.title} project details`}><button className={styles.back} onClick={back}>← Back to gallery</button><div className={styles.focusCard}><span className={styles.kicker}>EXHIBIT {String(selected + 1).padStart(2, "0")} / {String(WORK.length).padStart(2, "0")}</span><h1>{current.title}</h1><p className={styles.role}>{current.role}</p>{current.demoVideo && <video className={styles.focusVideo} key={current.slug} src={current.demoVideo} autoPlay muted loop playsInline controls />}<p className={styles.description}>{current.description}</p><p className={styles.outcome}>{current.outcome}</p><h2>Inside the project</h2><ul>{current.highlights.map(item => <li key={item}>{item}</li>)}</ul><div className={styles.tags}>{current.tags.map(tag => <span key={tag}>{tag}</span>)}</div><div className={styles.links}><Link href={`/projects/${current.slug}`}>Read case study ↗</Link>{current.link && <a href={current.link} target="_blank" rel="noopener noreferrer">Live project ↗</a>}{current.sourceLink && <a href={current.sourceLink} target="_blank" rel="noopener noreferrer">Source ↗</a>}</div></div></section>}
-    <nav className={styles.navigator} aria-label="Project navigator"><button className={styles.previous} onClick={() => select(selected === null ? WORK.length - 1 : (selected - 1 + WORK.length) % WORK.length)}>← <span>Previous</span></button><select aria-label="Choose project" value={selected ?? ""} onChange={event => select(Number(event.target.value))}><option value="" disabled>Project guide · {WORK.length} exhibits</option>{WORK.map((project, index) => <option value={index} key={project.slug}>{String(index + 1).padStart(2, "0")} · {project.title}</option>)}</select><button onClick={() => select(selected === null ? 0 : (selected + 1) % WORK.length)}><span>Next</span> →</button></nav>
+    {mode === "focus" && current && selected !== null && <section className={styles.focus} aria-label={`${current.title} project details`}><button autoFocus className={styles.back} onClick={back}>← Back to gallery</button><div className={styles.focusCard}><span className={styles.kicker}>EXHIBIT {String(selected + 1).padStart(2, "0")} / {String(WORK.length).padStart(2, "0")}</span><h1>{current.title}</h1><p className={styles.role}>{current.role}</p>{current.demoVideo && <video className={styles.focusVideo} key={current.slug} src={current.demoVideo} poster={`/exhibits/${current.slug}.jpg`} autoPlay={!reduced} muted loop playsInline controls />}<p className={styles.description}>{current.description}</p><p className={styles.outcome}>{current.outcome}</p><h2>Inside the project</h2><ul>{current.highlights.map(item => <li key={item}>{item}</li>)}</ul><div className={styles.tags}>{current.tags.map(tag => <span key={tag}>{tag}</span>)}</div><div className={styles.links}><Link href={`/projects/${current.slug}`}>Read case study ↗</Link>{current.link && <a href={current.link} target="_blank" rel="noopener noreferrer">Live project ↗</a>}{current.sourceLink && <a href={current.sourceLink} target="_blank" rel="noopener noreferrer">Source ↗</a>}</div></div></section>}
+    <nav className={styles.navigator} aria-label="Project navigator"><button className={styles.previous} onClick={() => select(guideIndex === null ? WORK.length - 1 : (guideIndex - 1 + WORK.length) % WORK.length)}>← <span>Previous</span></button><ExhibitGuide current={guideIndex} select={select}/><button onClick={() => select(guideIndex === null ? 0 : (guideIndex + 1) % WORK.length)}><span>Next</span> →</button></nav>
     </>}
   </main>;
 }

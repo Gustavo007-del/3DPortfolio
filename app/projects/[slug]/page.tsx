@@ -12,8 +12,8 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const project = projects.find((item) => item.slug === slug);
-  if (!project) return { title: "Project not found | Shijil P" };
-  return { title: `${project.title} | Shijil P`, description: project.outcome };
+  if (!project) return { title: "Project not found | Asa Shijil" };
+  return { title: `${project.title} | Asa Shijil`, description: project.outcome };
 }
 
 export default async function ProjectCaseStudy({ params }: { params: Promise<{ slug: string }> }) {
@@ -27,7 +27,7 @@ export default async function ProjectCaseStudy({ params }: { params: Promise<{ s
     <main className={`${styles.page} ${styles.casePage}`}>
       <header className={styles.header}>
         <Link className={styles.wordmark} href="/">SHIJIL<span>.DEV</span></Link>
-        <nav aria-label="Project navigation"><Link href="/projects">All projects</Link><Link href="/">Island ↗</Link></nav>
+        <nav aria-label="Project navigation"><Link href="/projects">All projects</Link><Link href="/Nwisland">Island ↗</Link></nav>
       </header>
       <article>
         <section className={styles.caseHero}>
@@ -35,12 +35,12 @@ export default async function ProjectCaseStudy({ params }: { params: Promise<{ s
           <h1>{project.title}</h1>
           <p className={styles.caseLead}>{project.description}</p>
           <div className={styles.caseTags}>{project.tags.map((tag) => <span key={tag}>{tag}</span>)}</div>
-          <div className={styles.caseArtwork}><ProjectArtwork project={project} /></div>
+          <div className={styles.caseArtwork}>{project.demoVideo ? <video style={{width:"100%",display:"block"}} controls playsInline preload="none" poster={`/exhibits/${project.slug}.jpg`} src={project.demoVideo}/> : <ProjectArtwork project={project} />}</div>
         </section>
 
         <section className={styles.caseBody}>
           <div className={styles.caseOverview}>
-            <div><p className={styles.kicker}>OVERVIEW</p><h2>What it does</h2><p>{project.caseStudy}</p></div>
+            <div><p className={styles.kicker}>OVERVIEW</p><h2>What it does</h2><p>{project.caseStudy}</p><h2>Design decision</h2><p>{project.decision}</p></div>
             <dl>
               <div><dt>ROLE</dt><dd>{project.role}</dd></div>
               <div><dt>STACK</dt><dd>{project.tags.join(" · ")}</dd></div>

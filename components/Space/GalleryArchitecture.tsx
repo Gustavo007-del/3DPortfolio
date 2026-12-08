@@ -50,7 +50,7 @@ export default function GalleryArchitecture() {
         // Exterior batches have origins beyond the south glazing (z = 16.9).
         // GLTFLoader converts spaces in Blender node names to underscores.
         const nodeName = object.name.replace(/_/g, " ");
-        if (/^(Leaf cluster|Trunk)/.test(nodeName) || (object.position.z > 17 && /^(South lawn|Stepping stone)/.test(nodeName))) {
+        if (/^(Decorative photo frame|Leaf cluster|Trunk)/.test(nodeName) || (object.position.z > 17 && /^(South lawn|Stepping stone)/.test(nodeName))) {
           object.visible = false;
         }
         for (const mat of Array.isArray(object.material) ? object.material : [object.material]) {

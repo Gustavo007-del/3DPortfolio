@@ -7,7 +7,16 @@ export const ROOMS = [
 ];
 export const HOUSE_SCALE = 1.3;
 export const roomFor = (index: number) => { const room = ROOMS[Math.min(ROOMS.length - 1, Math.floor(index / 2))]; return { ...room, x: room.x * HOUSE_SCALE, z: room.z * HOUSE_SCALE }; };
+export const cabinetLocations = [
+  { name: "Living room cupboard", x: -8.69, z: 1.55, rotation: Math.PI/2, width: 1.65, height: 1.84 },
+  { name: "Study sideboard", x: -8.69, z: -11.4, rotation: Math.PI/2, width: 2.45, height: .92 },
+];
 export function safeHousePosition(x: number, z: number) {
+  for (const cabinet of cabinetLocations) {
+    // Both cabinets face east. Allow clearance for the full door swing.
+    if (Math.abs(z - cabinet.z) < cabinet.width / 2 + .22 &&
+        x > cabinet.x - .55 && x < cabinet.x + .56 + cabinet.width / 2) return false;
+  }
   // Furniture footprints are authored in the Blender model, in world metres.
   // Expand each by the camera's personal-space radius before testing walking.
   for (const room of ROOMS) {
