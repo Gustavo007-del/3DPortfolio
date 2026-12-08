@@ -2,6 +2,7 @@
 
 export type Skill = { name: string; level: number; category: string };
 export type Project = {
+  demoVideo?: string;
   slug: string;
   title: string;
   description: string;
@@ -49,6 +50,7 @@ export const skills: Skill[] = [
 export const projects: Project[] = [
   {
     slug: "shopify-product-classifier",
+    demoVideo: "/videos/projects/shopify-product-classifier.webm",
     title: "Shopify Product Taxonomy Classifier",
     description:
       "A Django and React review workspace that classifies supplier catalog rows against Shopify taxonomy using a text-first, image-assisted pipeline.",
@@ -63,6 +65,7 @@ export const projects: Project[] = [
   },
   {
     slug: "3d-island-portfolio",
+    demoVideo: "/videos/projects/island-tour-24fps.mp4",
     title: "3D Island Portfolio",
     description:
       "This very site — a hand-tuned sunset island in React Three Fiber, with custom GLSL sky gradients, reflective water shaders, and this cinematic scroll-driven camera path.",

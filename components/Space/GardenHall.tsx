@@ -1,0 +1,141 @@
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { useFrame, useThree } from "@react-three/fiber";
+import { Html, RoundedBox, useTexture } from "@react-three/drei";
+import { GroundedSkybox } from "three/examples/jsm/objects/GroundedSkybox.js";
+import { LevaPanel, useControls, useCreateStore } from "leva";
+import * as THREE from "three";
+import { Grass, Border } from "./HallPlanting";
+
+const MAPS = ["Diffuse", "nor_gl", "arm"];
+function useSurface(name: string, repeat: number) {
+  const maps = useTexture(MAPS.map(key => `/textures/hall/${name}-${key}.webp`));
+  useEffect(() => {
+    maps.forEach((map, index) => {
+      map.colorSpace = index === 0 ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+      map.wrapS = map.wrapT = THREE.RepeatWrapping;
+      map.repeat.setScalar(repeat); map.anisotropy = 4; map.needsUpdate = true;
+    });
+  }, [maps,repeat]);
+  return {map:maps[0], normalMap:maps[1], roughnessMap:maps[2], aoMap:maps[2]};
+}
+
+function Interior() {
+  const concrete=useSurface("concrete_floor",5);
+  return <>
+    <mesh rotation={[-Math.PI/2,0,0]} receiveShadow>
+      <planeGeometry args={[14,12]}/>
+      <meshStandardMaterial {...concrete} roughness={.52} metalness={.12}/>
+    </mesh>
+    <RoundedBox position={[-5,.47,2]} args={[2.6,.18,.68]} radius={.07} smoothness={2} castShadow><meshStandardMaterial color="#836948" roughness={.46}/></RoundedBox>
+    {[-5.9,-4.1].map(x=><mesh key={x} position={[x,.21,2]} castShadow><boxGeometry args={[.19,.42,.5]}/><meshStandardMaterial color="#514c40" roughness={.67}/></mesh>)}
+    <mesh position={[0,5.64,0]}><boxGeometry args={[13.98,.09,11.98]}/><meshStandardMaterial color="#817969" roughness={.86}/></mesh>
+    <mesh position={[0,5.78,0]}><boxGeometry args={[14.4,.22,12.4]}/><meshStandardMaterial color="#d8d1c2" roughnessMap={concrete.roughnessMap}/></mesh>
+    {[0,-1,1].map(side=>{
+      const width=side===0?14:12;
+      return <group key={side} position={[side*7,0,side===0?6:0]} rotation={[0,side*Math.PI/2,0]}>
+        <mesh position={[0,2.83,0]}><boxGeometry args={[width,5.66,.025]}/>
+          <meshStandardMaterial transparent opacity={.12} depthWrite={false} roughness={.12} metalness={.28} color="#ebf5f0"/>
+        </mesh>
+        {[-.5,0,.5].map(k=><RoundedBox key={k} position={[k*width,2.83,0]} args={[.095,5.66,.14]} radius={.012} smoothness={1} castShadow><meshStandardMaterial color="#49483e" metalness={.72} roughness={.35}/></RoundedBox>)}
+        {[-1,1].map(k=><mesh key={k} position={[k*width/2,2.83,0]} castShadow><boxGeometry args={[.14,5.66,.14]}/><meshStandardMaterial color="#514b40" metalness={.7} roughness={.36}/></mesh>)}
+        {[.055,5.59].map(y=><mesh key={y} position={[0,y,0]}><boxGeometry args={[width,.11,.17]}/><meshStandardMaterial color="#4f4e46" metalness={.7} roughness={.36}/></mesh>)}
+      </group>;
+    })}
+  </>;
+}
+
+function Grounds() {
+  const ground = useTexture("/textures/hall/grass_ground-Diffuse.webp");
+  useEffect(() => {
+    ground.colorSpace = THREE.SRGBColorSpace;
+    ground.wrapS = ground.wrapT = THREE.RepeatWrapping;
+    ground.anisotropy = 4;
+    ground.needsUpdate = true;
+  }, [ground]);
+  return <>
+    {[[3,16,21,20],[10.25,0,6.5,12]].map(([x,z,w,d])=><mesh key={x} position={[x,-.19,z]} rotation={[-Math.PI/2,0,0]} receiveShadow>
+      <planeGeometry args={[w,d]} onUpdate={g=>{
+        const uv=g.attributes.uv, pos=g.attributes.position;
+        for(let i=0;i<uv.count;i++) uv.setXY(i,(x+pos.getX(i))/2.3,(pos.getY(i)-z)/2.3);
+        uv.needsUpdate=true;
+      }}/>
+      <meshLambertMaterial map={ground}/>
+    </mesh>)}
+    {Array.from({length:12},(_,i)=><RoundedBox key={i} position={[3+(7+i*1.2)*.13,-.10,7+i*1.2]} args={[1.45,.12,.96]} radius={.05} smoothness={1} receiveShadow><meshStandardMaterial color="#adab94" roughness={.83}/></RoundedBox>)}
+    <Border flowers/>
+  </>;
+}
+
+function GardenBackdrop({ visible }: { visible: boolean }) {
+  const map = useTexture("/textures/hall/garden-panorama.webp");
+  const sky = useMemo(() => {
+    map.colorSpace = THREE.SRGBColorSpace;
+    const backdrop = new GroundedSkybox(map, 2.4, 34, 32);
+    // Paint the panorama behind opaque architecture, including the flattened
+    // photographic ground that extends underneath the house.
+    backdrop.renderOrder = -100;
+    backdrop.material.depthWrite = false;
+    return backdrop;
+  }, [map]);
+  useEffect(() => () => { sky.geometry.dispose(); sky.material.dispose(); }, [sky]);
+  return <primitive object={sky} position-y={1.9} visible={visible} />;
+}
+
+function GardenExterior({ quality, visible }: { quality: boolean; visible: boolean }) {
+  const group = useRef<THREE.Group>(null);
+  const { gl, camera, scene } = useThree();
+  useEffect(() => {
+    if (group.current) void gl.compileAsync(group.current, camera, scene);
+  }, [gl, camera, scene, quality]);
+  return <group ref={group}>
+    <GardenBackdrop visible={visible}/>
+    <Grounds/>
+    <Grass density={quality ? 6000 : 2000}/>
+  </group>;
+}
+
+function DebugLighting() {
+  const { gl, scene } = useThree();
+  const store = useCreateStore();
+  const {sun, fog, exposure} = useControls("Garden hall", {
+    sun:{value:2.1,min:.2,max:4}, fog:{value:.012,min:0,max:.04}, exposure:{value:.95,min:.5,max:1.6}
+  }, {store});
+  useEffect(() => {
+    const previousFog = scene.fog;
+    const previousExposure = gl.toneMappingExposure;
+    const light = scene.getObjectByName("Gallery sunlight") as THREE.DirectionalLight | undefined;
+    const previousSun = light?.intensity;
+    scene.fog = new THREE.FogExp2("#cdd3bb", fog);
+    gl.toneMappingExposure = exposure;
+    if (light) light.intensity = sun;
+    return () => {
+      scene.fog = previousFog;
+      gl.toneMappingExposure = previousExposure;
+      if (light && previousSun !== undefined) light.intensity = previousSun;
+    };
+  }, [gl, scene, sun, fog, exposure]);
+  return <Html fullscreen style={{pointerEvents:"none"}}><div style={{position:"fixed",top:70,right:12,width:260,pointerEvents:"auto"}}><LevaPanel store={store} fill/></div></Html>;
+}
+
+export default function GardenHall({quality}:{quality:boolean}) {
+  const [near,setNear]=useState(false);
+  const debug = useMemo(() => new URLSearchParams(window.location.search).has("hallDebug"), []);
+  const state=useRef(false);
+  const [prepared,setPrepared]=useState(false);
+  const approached=useRef(false);
+  useFrame(({camera})=>{
+    const p=camera.position;
+    if (!approached.current && p.x > 5 && p.x < 31 && p.z > -18 && p.z < 20) {
+      approached.current = true;
+      setPrepared(true);
+    }
+    const next=p.x>10.2&&p.x<26&&p.z>(state.current?-6:-5)&&p.z<12;
+    if(next!==state.current){state.current=next;setNear(next)}
+  });
+  return <group position={[18.2,0,4.7]}>
+    <Suspense fallback={null}><Interior/></Suspense>
+    {prepared && <Suspense fallback={null}><GardenExterior quality={quality} visible={near}/></Suspense>}
+    {debug && near && <DebugLighting/>}
+
+  </group>;
+}

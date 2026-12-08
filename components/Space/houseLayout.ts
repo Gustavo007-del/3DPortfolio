@@ -1,0 +1,30 @@
+export const ROOMS = [
+  { x: 0, z: 6, name: "The living room" },
+  { x: 0, z: -8, name: "The study" },
+  { x: 14, z: -8, name: "The studio" },
+  { x: 14, z: -22, name: "The library" },
+  { x: 0, z: -22, name: "The garden room" },
+];
+export const HOUSE_SCALE = 1.3;
+export const roomFor = (index: number) => { const room = ROOMS[Math.min(ROOMS.length - 1, Math.floor(index / 2))]; return { ...room, x: room.x * HOUSE_SCALE, z: room.z * HOUSE_SCALE }; };
+export function safeHousePosition(x: number, z: number) {
+  // Furniture footprints are authored in the Blender model, in world metres.
+  // Expand each by the camera's personal-space radius before testing walking.
+  for (const room of ROOMS) {
+    const cx = room.x * HOUSE_SCALE, cz = room.z * HOUSE_SCALE;
+    if (room === ROOMS[0]) {
+      if (x > -2 && x < 5 && z > 8.2 && z < 10.4) return false;
+      if (x > 2.8 && x < 5 && z > 9.9 && z < 11.7) return false;
+      if (x > -.4 && x < 2.8 && z > 10.7 && z < 12.7) return false;
+      if (Math.hypot(x - 6, z - 14) < 1) return false;
+      continue;
+    }
+    if (Math.abs(x - (cx - 5.5)) < 2.4 && Math.abs(z - (cz + 4.8)) < 1.3) return false;
+    if (Math.abs(x - (cx - 5.5)) < 1.5 && Math.abs(z - (cz + 2.7)) < 1) return false;
+  }
+  x /= HOUSE_SCALE; z /= HOUSE_SCALE;
+  return ROOMS.some(room => Math.abs(x - room.x) < 6.3 && Math.abs(z - room.z) < 6.3) || ROOMS.some((a, i) => {
+    const b = ROOMS[i + 1]; if (!b) return false;
+    return a.x === b.x ? Math.abs(x - a.x) < 2.1 && z > Math.min(a.z, b.z) && z < Math.max(a.z, b.z) : Math.abs(z - a.z) < 2.1 && x > Math.min(a.x, b.x) && x < Math.max(a.x, b.x);
+  });
+}
