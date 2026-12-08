@@ -95,6 +95,54 @@ function makePoster(project: Project, index: number) {
   return { texture, paint };
 }
 
+function WallPlaque({ project, index, open }: { project: Project; index: number; open: () => void }) {
+  const texture = useMemo(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 768;
+    canvas.height = 840;
+    const ctx = canvas.getContext("2d")!;
+    const inset = 22;
+    const width = canvas.width - inset * 2;
+    function paragraph(text: string, y: number, leading: number) {
+      let line = "";
+      for (const word of text.split(" ")) {
+        const next = line ? line + " " + word : word;
+        if (line && ctx.measureText(next).width > width) {
+          ctx.fillText(line, inset, y);
+          y += leading;
+          line = word;
+        } else line = next;
+      }
+      ctx.fillText(line, inset, y);
+      return y + leading;
+    }
+    ctx.fillStyle = "#60472f";
+    ctx.fillRect(inset, 50, 78, 5);
+    ctx.font = "600 29px Arial";
+    ctx.fillText(`WORK   /   ${String(index + 1).padStart(2, "0")}`, 124, 63);
+    ctx.fillStyle = "#241f1b";
+    ctx.font = "italic 80px Georgia";
+    const bodyY = paragraph(project.title, 183, 86) + 18;
+    ctx.font = "39px Arial";
+    const tagsY = paragraph(project.outcome, bodyY, 50) + 16;
+    ctx.font = "600 28px Arial";
+    ctx.fillStyle = "#514635";
+    ctx.fillText(project.tags.slice(0, 3).join("   ·   "), inset, tagsY, width);
+    ctx.font = "600 34px Arial";
+    ctx.fillText("Open project   ↗", inset, tagsY + 76);
+    ctx.fillRect(inset, tagsY + 91, 255, 2);
+    const map = new THREE.CanvasTexture(canvas);
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.anisotropy = 4;
+    return map;
+  }, [project, index]);
+  useEffect(() => () => texture.dispose(), [texture]);
+  return <mesh position={[(index === 5 ? 1 : -1) * 4.56, 1.8, .1]} onClick={event => { event.stopPropagation(); open(); }}>
+    <planeGeometry args={[2.95, 3.23]} />
+    <meshBasicMaterial map={texture} transparent depthWrite={false} toneMapped={false} />
+  </mesh>;
+}
+
 function Display({ project, index, wallPlayback, active, hovered, onHover, onSelect, reduced }: { project: Project; index: number; wallPlayback: boolean; active: boolean; hovered: boolean; onHover: (index: number | null) => void; onSelect: (index: number) => void; reduced: boolean }) {
   const { x, z, side } = positionFor(index);
   const poster = useMemo(() => makePoster(project, index), [project, index]);
@@ -141,6 +189,7 @@ function Display({ project, index, wallPlayback, active, hovered, onHover, onSel
     <mesh position={[0, 1.8, 0.03]} onClick={event => { event.stopPropagation(); onSelect(index); }} onPointerOver={onPointerOver} onPointerOut={onPointerOut}>
       <planeGeometry args={[5.46, 3.08]} /><meshBasicMaterial map={videoReady && videoTexture ? videoTexture : poster.texture} toneMapped={false} />
     </mesh>
+    <WallPlaque project={project} index={index} open={() => onSelect(index)} />
     <FrameGlow active={hovered || active} reduced={reduced} />
     {!reduced && hovered && <HoverParticles key={burst} />}
   </group>;
@@ -388,7 +437,7 @@ export default function Gallery() {
     <div className={styles.grain} aria-hidden="true" />
     <div className={styles.storyTrack} aria-label="The story behind the work" style={{ visibility: mode === "focus" ? "hidden" : "visible" }}>
       <section className={styles.storyChapter}><div><span className={styles.kicker}>SHIJIL P / THE CREATIVE HOUSE</span><h1>Projects<br /><em>I’ve built.</em></h1><p>I’m Shijil. Each screen in this house features one of my projects. Select a screen to see what I built and how it works.</p><span className={styles.scrollCue}>SCROLL TO THE FIRST PROJECT ↓</span></div><span className={styles.chapterNumber}>00</span></section>
-      {WORK.map((project, index) => <Fragment key={project.slug}><section className={styles.storyChapter}><div><span className={styles.kicker}>{String(index + 1).padStart(2, "0")} / {roomFor(index).name}</span><h2>{project.title}</h2><p>{project.outcome}</p><span className={styles.storyTags}>{project.tags.slice(0, 3).join(" / ")}</span><button aria-label={`Open project: ${project.title}`} onClick={() => select(index)}><span className={styles.projectCue} aria-hidden="true" />Open project ↗</button></div><span className={styles.chapterNumber}>{String(index + 1).padStart(2, "0")}</span></section>{index === 4 && <section className={styles.storyChapter} aria-label="Glass garden hall"><div><span className={styles.kicker}>THE GLASS GARDEN HALL</span></div></section>}</Fragment>)}
+      {WORK.map((project, index) => <Fragment key={project.slug}><section className={`${styles.storyChapter} ${styles.wallChapter}`}><div><span className={styles.kicker}>{String(index + 1).padStart(2, "0")} / {roomFor(index).name}</span><h2>{project.title}</h2><p>{project.outcome}</p><span className={styles.storyTags}>{project.tags.slice(0, 3).join(" / ")}</span><button aria-label={`Open project: ${project.title}`} onClick={() => select(index)}><span className={styles.projectCue} aria-hidden="true" />Open project ↗</button></div><span className={styles.chapterNumber}>{String(index + 1).padStart(2, "0")}</span></section>{index === 4 && <section className={styles.storyChapter} aria-label="Glass garden hall"><div><span className={styles.kicker}>THE GLASS GARDEN HALL</span></div></section>}</Fragment>)}
       <section className={styles.storyChapter}><div><span className={styles.kicker}>THE GARDEN ROOM · A MOMENT TO PAUSE</span><h2>Look out.<br /><em>Imagine what’s next.</em></h2><p>Take in the light, the view, and the ideas you’ve just walked through.</p><span className={styles.storyTags}>THE ISLAND · THE WORK · WHAT COMES NEXT</span></div><span className={styles.chapterNumber}>↗</span></section>
       <section className={styles.storyChapter}><div><span className={styles.kicker}>THE CONVERSATION ROOM</span><h2>Your idea.<br /><em>Our next chapter.</em></h2><p>Have a product in mind, a problem to solve, or something worth building? Let’s talk.</p><a href="mailto:shijilkt27@gmail.com">Start a conversation ↗</a><a className={styles.contactPhone} href="tel:+919061444017">+91 90614 44017</a></div></section>
     </div>
@@ -396,7 +445,6 @@ export default function Gallery() {
     {mode === "intro" && <section className={styles.welcome} aria-label="Gallery introduction"><span className={styles.kicker}>WELCOME TO THE EXHIBITION</span><h1>Ideas made<br /><em>tangible.</em></h1><p>Explore projects I’ve built. Scroll through the house, then select a wall display to open its project.</p><button onClick={skip}>Enter gallery <span>↗</span></button><button className={styles.skip} onClick={skip}>Skip intro</button></section>}
     {mode === "explore" && <>
       <div className={styles.exploreInfo}><span className={styles.kicker}>SELECTED WORK · {String(WORK.length).padStart(2, "0")} EXHIBITS</span><h1>Explore the work.</h1><p>Choose a display or use the project guide.</p></div>
-      {hovered !== null && <div className={styles.hoverInfo}><span>{String(hovered + 1).padStart(2, "0")} / {WORK[hovered].role}</span><strong>{WORK[hovered].title}</strong><small>Click this screen to open the project ↗</small></div>}
       <div className={styles.hints}><span>W A S D / ARROWS · MOVE</span><span>DRAG · LOOK AROUND</span><span>SELECT A SCREEN · FOCUS</span></div>
       <div className={styles.mobileControls}><div><button aria-label="Move forward" onPointerDown={() => mobileMove.current.forward = 1} onPointerUp={() => mobileMove.current.forward = 0} onPointerLeave={() => mobileMove.current.forward = 0}>↑</button><button aria-label="Move backward" onPointerDown={() => mobileMove.current.forward = -1} onPointerUp={() => mobileMove.current.forward = 0} onPointerLeave={() => mobileMove.current.forward = 0}>↓</button></div><div><button aria-label="Move left" onPointerDown={() => mobileMove.current.side = -1} onPointerUp={() => mobileMove.current.side = 0} onPointerLeave={() => mobileMove.current.side = 0}>←</button><button aria-label="Move right" onPointerDown={() => mobileMove.current.side = 1} onPointerUp={() => mobileMove.current.side = 0} onPointerLeave={() => mobileMove.current.side = 0}>→</button></div></div>
     </>}

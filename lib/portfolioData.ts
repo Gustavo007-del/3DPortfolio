@@ -80,6 +80,7 @@ export const projects: Project[] = [
   },
   {
     slug: "texfix-mobile-app",
+    demoVideo: "/videos/projects/techfix-field-operations.mp4",
     title: "TechFix Field Operations",
     description:
       "A field operations system pairing an Expo mobile app with a Django REST backend for technician attendance, location sessions, courier operations, and spare parts workflows.",
@@ -94,6 +95,7 @@ export const projects: Project[] = [
   },
   {
     slug: "movie-booking-system",
+    demoVideo: "/videos/projects/movie-show-booking.mp4",
     title: "Movie Show Booking",
     description:
       "A Django cinema-booking site with searchable movie listings, city and language filters, cinema/showtime data, and user bookings that store selected seats and payment status.",

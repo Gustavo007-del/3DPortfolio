@@ -31,3 +31,14 @@
 .projectCue{display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;margin-right:10px;vertical-align:middle}
 @media(prefers-reduced-motion:no-preference){.projectCue{animation:projectCuePulse 2.5s ease-out infinite}}
 @keyframes projectCuePulse{0%,55%,100%{box-shadow:0 0 0 0 transparent}15%{box-shadow:0 0 0 3px currentColor}}
+@media(min-width:901px){
+  .wallChapter>div:not(:focus-within),.wallChapter>.chapterNumber{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+}
+@media(min-width:901px){
+  .gallery .topbar{min-height:0;padding-block:13px;background:linear-gradient(180deg,#23251fd9,#23251faa);border-bottom:1px solid #eee4d22e}
+  .gallery .navigator{left:auto;right:clamp(20px,3vw,56px);bottom:20px;transform:none;width:auto;padding:3px 6px;gap:0;border-radius:8px;background:#272922ed;box-shadow:0 3px 12px #201b161f}
+  .gallery .navigator button,.gallery .navigator select{padding:9px 12px;font-size:11px}
+  .gallery .navigator select{max-width:190px}
+  .gallery .grain{background:linear-gradient(90deg,#17171252,transparent 44%)}
+  .storyChapter:not(.wallChapter)>div{text-shadow:0 1px 9px #171712bb}
+}
