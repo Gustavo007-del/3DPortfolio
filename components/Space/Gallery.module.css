@@ -79,3 +79,21 @@
 @media(hover:hover) and (prefers-reduced-motion:no-preference){.featured a:hover{animation:featuredWobble .48s ease-out;z-index:1}}
 @keyframes featuredWobble{0%,100%{transform:rotate(0)}30%{transform:translateY(-3px) rotate(-2deg)}65%{transform:translateY(-2px) rotate(1.5deg)}}
 @media(max-width:900px){.storyChapter .featured a{grid-template-columns:48px 1fr;align-items:center;column-gap:6px}.featured .preview{grid-row:span 2}}
+.objectActions{display:flex;align-items:center;gap:3px;white-space:nowrap}
+.objectActions button,.objectActions a{cursor:pointer;pointer-events:auto;font:500 12px/1.3 Arial,sans-serif;color:#fff3d8;border:1px solid #bcaa83;background:#2a3029ef;border-radius:5px;padding:8px 10px;text-decoration:none}
+.objectActions :is(button,a):focus-visible,.objectActions :is(button,a):hover{outline:2px solid #ebc986;background:#4d4837}
+.houseDialog{position:fixed;margin:auto;width:min(90vw,470px);max-height:82dvh;overflow:auto;padding:22px;border:1px solid #977948;border-radius:7px;background:#f1e7d2;color:#332e24;white-space:normal}
+.houseDialog::backdrop{background:#171b17ad}
+.houseDialog h2{font:italic 30px Georgia}
+.houseDialog img{width:100%;border-radius:4px}
+.houseDialog p{font:16px/1.5 Georgia}
+.roomMap{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.roomMap button[aria-current]{border:2px solid #d8a647}
+@media(pointer:coarse){.objectActions button,.objectActions a{min-height:44px}}
+@media(hover:hover) and (pointer:fine){
+  .objectActions:not([data-hovered=true]):not(:hover):not(:focus-within):not(:has(dialog[open])){opacity:0;pointer-events:none}
+  .objectActions:not([data-hovered=true]):not(:hover):not(:focus-within):not(:has(dialog[open])) :is(button,a){pointer-events:none}
+}
+@media (max-width: 600px) and (orientation: portrait) {
+ .objectActions[data-primary=false]:not(:focus-within):not(:has(dialog[open])) { display:none }
+}

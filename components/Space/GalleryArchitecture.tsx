@@ -67,7 +67,7 @@ export default function GalleryArchitecture() {
       material.onBeforeCompile = function(shader, renderer) {
         previous.call(this, shader, renderer);
         shader.vertexShader = 'varying vec3 vStudioWorld;\n' + shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvStudioWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-        shader.fragmentShader = 'varying vec3 vStudioWorld;\n' + shader.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (abs(vStudioWorld.x - 18.2) < 2.5 && abs(vStudioWorld.z + 1.3) < 0.35 && vStudioWorld.y > 0.01 && vStudioWorld.y < 4.7) discard;');
+        shader.fragmentShader = 'varying vec3 vStudioWorld;\n' + shader.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (abs(vStudioWorld.x - 18.2) < 2.5 && abs(vStudioWorld.z + 1.3) < 0.35 && vStudioWorld.y > 0.01 && vStudioWorld.y < 4.7) discard;\nif (abs(vStudioWorld.x - 5.0) < 1.065 && abs(vStudioWorld.z + 37.7) < 0.5 && vStudioWorld.y >= -0.005 && vStudioWorld.y < 3.46) discard;');
       };
       material.needsUpdate = true;
       restores.push(() => { material.onBeforeCompile = previous; material.needsUpdate = true; });

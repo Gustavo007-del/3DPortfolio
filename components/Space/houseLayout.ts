@@ -11,7 +11,25 @@ export const cabinetLocations = [
   { name: "Living room cupboard", x: -8.69, z: 1.55, rotation: Math.PI/2, width: 1.65, height: 1.84 },
   { name: "Study sideboard", x: -8.69, z: -11.4, rotation: Math.PI/2, width: 2.45, height: .92 },
 ];
+export const interactiveStands: Record<"map"|"book"|"projector"|"telephone", [number,number,number]> = {
+  map: [-6.8,0,-16.7],
+  book: [21.2,0,-36.45],
+  projector: [4,0,-17.65],
+  telephone: [-7.4,0,-26.4],
+};
+const standPositions = Object.values(interactiveStands);
 export function safeHousePosition(x: number, z: number) {
+  if (Math.abs(x-5)<.78 && z < -36 && z > -39) return true;
+  if (x>1.5 && x<8.5 && z < -38.1 && z > -44.4) {
+    if (x<3.4 && z < -41.2 && z > -44.1) return false;
+    // Terracotta planters at the outer corners of the paved terrace.
+    if (Math.hypot(x-8.16,z+43.46)<.62 || Math.hypot(x-1.86,z+44.31)<.72 ||
+        Math.hypot(x-2.46,z+44.46)<.5) return false;
+    return ![-1,-6].some(offset => Math.abs(z-(-37.7+offset))<.31 && Math.abs(Math.abs(x-5)-2.9)<.31);
+  }
+  for (const [cx,,cz] of standPositions) {
+    if (Math.abs(x-cx)<1 && z>cz-.65 && z<cz+1.25) return false;
+  }
   for (const cabinet of cabinetLocations) {
     // Both cabinets face east. Allow clearance for the full door swing.
     if (Math.abs(z - cabinet.z) < cabinet.width / 2 + .22 &&

@@ -4,6 +4,9 @@ import { useTexture } from "@react-three/drei";
 import * as THREE from "three";
 import { cabinetLocations } from "./houseLayout";
 
+import { ActionLabel } from "./HouseObjects";
+import { projects } from "@/lib/portfolioData";
+
 type PanelProps = {
   position: [number, number, number];
   size: [number, number, number];
@@ -15,9 +18,9 @@ function Panel({ position, size, finish }: PanelProps) {
   return <mesh position={position} scale={size} geometry={unitBox} material={finish} dispose={null} receiveShadow />;
 }
 
-function Cabinet({ location, wood, brass, reduced, enabled }: {
+function Cabinet({ location, wood, brass, reduced, enabled, select }: {
   location: typeof cabinetLocations[number]; wood: THREE.Material; brass: THREE.Material;
-  reduced: boolean; enabled: boolean;
+  reduced: boolean; enabled: boolean; select:(index:number)=>void;
 }) {
   const { x, z, rotation, width, height } = location;
   const [open, setOpen] = useState(false);
@@ -42,6 +45,24 @@ function Cabinet({ location, wood, brass, reduced, enabled }: {
     <Panel position={[0, height/2, -.27]} size={[width,height,.075]} finish={wood}/>
     {[-1,1].map(side => <Panel key={side} position={[side*(width/2-.04),height/2,0]} size={[.08,height,.6]} finish={wood}/>)}
     {[.045,height/2,height-.045].map(y => <Panel key={y} position={[0,y,0]} size={[width,.09,.61]} finish={wood}/>)}
+    <ActionLabel position={[0,height+.27,.36]} enabled={enabled}><button onClick={()=>setOpen(v=>!v)}>{open?"Close":"Open"} {location.name}</button></ActionLabel>
+    {location.name==="Living room cupboard" && open && <group position={[0,height/2+.16,.09]}>
+      {["Cinema ticket","Island miniature","Solar panel"].map((name,i)=>{
+        const activate=()=>{
+          if(i===2){window.open("https://play.google.com/store/apps/details?id=com.solarcare.app","_blank","noopener,noreferrer");return;}
+          select(projects.findIndex(p=>p.slug===(i===0?"movie-booking-system":"3d-island-portfolio")));
+        };
+        return <group key={name} position-x={(i-1)*.48} onClick={event=>{event.stopPropagation();if(enabled && event.delta<5)activate();}}>
+          {i===1 ? <mesh><coneGeometry args={[.18,.23,7]}/><meshStandardMaterial color="#739560"/></mesh> : <mesh rotation-x={-.32}><boxGeometry args={[.35,.2,.025]}/><meshStandardMaterial color={i===0?"#eeb979":"#284e79"}/></mesh>}
+          {i===2 && [-.09,0,.09].map(x=><mesh key={x} position={[x,0,.02]} rotation-x={-.32}><boxGeometry args={[.008,.2,.005]}/><meshBasicMaterial color="#b4d6e5"/></mesh>)}
+        </group>;
+      })}
+      <ActionLabel position={[0,-.5,.4]} enabled={enabled}>
+        <button onClick={()=>select(projects.findIndex(p=>p.slug==="movie-booking-system"))}>Cinema ticket</button>
+        <button onClick={()=>select(projects.findIndex(p=>p.slug==="3d-island-portfolio"))}>Island</button>
+        <a href="https://play.google.com/store/apps/details?id=com.solarcare.app" target="_blank" rel="noreferrer">Solar Care ↗</a>
+      </ActionLabel>
+    </group>}
     {[-1,1].map((side,index) => <group key={side} ref={node => { hinges.current[index] = node; }} position={[side*(width/2-.01),height/2,.33]}>
       <Panel position={[-side*leaf/2,0,0]} size={[leaf,height-.025,.055]} finish={wood}/>
       <Panel position={[-side*(leaf-.105),height*.09,.06]} size={[.038,.21,.09]} finish={brass}/>
@@ -49,7 +70,7 @@ function Cabinet({ location, wood, brass, reduced, enabled }: {
   </group>;
 }
 
-export default function Cabinetry({ reduced, enabled }: { reduced: boolean; enabled: boolean }) {
+export default function Cabinetry({ reduced, enabled, select }: { reduced: boolean; enabled: boolean; select:(index:number)=>void }) {
   const [map, normalMap, roughnessMap, metalRoughness] = useTexture([
     "/textures/house/wood_table_001/diff.jpg", "/textures/house/wood_table_001/nor_gl.jpg",
     "/textures/house/wood_table_001/rough.jpg", "/textures/house/metal_plate/rough.jpg"
@@ -62,5 +83,5 @@ export default function Cabinetry({ reduced, enabled }: { reduced: boolean; enab
     ];
   }, [map,normalMap,roughnessMap,metalRoughness]);
   useEffect(() => () => {wood.dispose(); brass.dispose();}, [wood,brass]);
-  return <>{cabinetLocations.map(location => <Cabinet key={location.name} location={location} wood={wood} brass={brass} reduced={reduced} enabled={enabled}/>)}</>;
+  return <>{cabinetLocations.map(location => <Cabinet select={select} key={location.name} location={location} wood={wood} brass={brass} reduced={reduced} enabled={enabled}/>)}</>;
 }

@@ -8,8 +8,10 @@ import * as THREE from "three";
 import { projects, type Project } from "@/lib/portfolioData";
 import styles from "./Gallery.module.css";
 import ExhibitGuide from "./ExhibitGuide";
+import GardenTerrace, { terraceDoor } from "./GardenTerrace";
 import GardenHall from "./GardenHall";
 import GalleryArchitecture from "./GalleryArchitecture";
+import { HouseObjects } from "./HouseObjects";
 import Cabinetry from "./Cabinetry";
 import DecorativePhotos from "./DecorativePhotos";
 import { houseCameraPath, cameraEase } from "./cameraPath";
@@ -70,17 +72,26 @@ function useReducedMotion() {
   return reduced;
 }
 
-function ExhibitionArchitecture({ quality }: { quality: boolean }) {
+function ExhibitionArchitecture({ quality, evening, reduced }: { quality: boolean; evening:boolean; reduced:boolean }) {
   const sun = useRef<THREE.DirectionalLight>(null);
+  const fill = useRef<THREE.AmbientLight>(null);
+  const sky = useRef<THREE.HemisphereLight>(null);
+  const daylight = useMemo(()=>new THREE.Color("#fff1db"),[]);
+  const tungsten = useMemo(()=>new THREE.Color("#ffb77a"),[]);
+  const blend = useRef(0);
   const priorGeometryCount = useRef(-1);
-  useFrame(({gl}) => {
+  useFrame(({gl},dt) => {
+    blend.current = reduced ? +evening : THREE.MathUtils.damp(blend.current,+evening,5,dt);
+    if (sun.current) {sun.current.intensity=2.3-1.55*blend.current;sun.current.color.lerpColors(daylight,tungsten,blend.current);}
+    if(fill.current) fill.current.intensity=.85-.59*blend.current;
+    if(sky.current) sky.current.intensity=1.5-1.15*blend.current;
     const count = gl.info.memory.geometries;
     if (sun.current && count !== priorGeometryCount.current) {
       sun.current.shadow.needsUpdate = true;
       priorGeometryCount.current = count;
     }
   });
-  return <><color attach="background" args={["#d7d0c4"]} /><ambientLight intensity={.85} color="#fff7ed" /><hemisphereLight args={["#e7f1ff", "#b29b83", 1.5]} /><Environment files="/hdr/qwantani_dusk_2_1k.hdr" environmentIntensity={0.65} /><directionalLight name="Gallery sunlight" ref={sun} position={[8, 12, 9]} intensity={2.3} color="#fff1db" castShadow={quality} shadow-autoUpdate={false} shadow-mapSize={[1024,1024]} shadow-camera-left={-10} shadow-camera-right={36} shadow-camera-top={20} shadow-camera-bottom={-42} shadow-bias={-0.001} /></>;
+  return <><color attach="background" args={["#d7d0c4"]} /><ambientLight ref={fill} intensity={.85} color="#fff7ed" /><hemisphereLight ref={sky} args={["#e7f1ff", "#b29b83", 1.5]} /><Environment files="/hdr/qwantani_dusk_2_1k.hdr" environmentIntensity={0.65} /><directionalLight name="Gallery sunlight" ref={sun} position={[8, 12, 9]} intensity={2.3} color="#fff1db" castShadow={quality} shadow-autoUpdate={false} shadow-mapSize={[1024,1024]} shadow-camera-left={-10} shadow-camera-right={36} shadow-camera-top={20} shadow-camera-bottom={-42} shadow-bias={-0.001} /></>;
 }
 
 function makePoster(project: Project, index: number) {
@@ -164,7 +175,7 @@ function WallPlaque({ project, index, open }: { project: Project; index: number;
   </mesh>;
 }
 
-function Display({ project, index, wallPlayback, active, hovered, onHover, onSelect, reduced }: { project: Project; index: number; wallPlayback: boolean; active: boolean; hovered: boolean; onHover: (index: number | null) => void; onSelect: (index: number) => void; reduced: boolean }) {
+function Display({ evening, project, index, wallPlayback, active, hovered, onHover, onSelect, reduced }: { evening:boolean; project: Project; index: number; wallPlayback: boolean; active: boolean; hovered: boolean; onHover: (index: number | null) => void; onSelect: (index: number) => void; reduced: boolean }) {
   const { x, z, side } = positionFor(index);
   const poster = useMemo(() => makePoster(project, index), [project, index]);
   const [videoReady, setVideoReady] = useState(false);
@@ -226,23 +237,31 @@ function Display({ project, index, wallPlayback, active, hovered, onHover, onSel
       <planeGeometry args={[5.46, 3.08]} /><meshBasicMaterial map={videoReady && videoTexture && !reduced ? videoTexture : poster.texture} toneMapped={false} />
     </mesh>
     <WallPlaque project={project} index={index} open={() => onSelect(index)} />
-    <FrameGlow active={hovered || active} reduced={reduced} />
+    <FrameGlow evening={evening} active={hovered || active} reduced={reduced} />
     {!reduced && hovered && <HoverParticles key={burst} />}
   </group>;
 }
 
-function FrameGlow({ active, reduced }: { active: boolean; reduced: boolean }) {
+function FrameGlow({ evening, active, reduced }: { evening:boolean; active: boolean; reduced: boolean }) {
   const material = useRef<THREE.MeshBasicMaterial>(null);
   const map = useMemo(() => {
     const canvas = document.createElement("canvas"); canvas.width = 512; canvas.height = 320;
     const ctx = canvas.getContext("2d")!;
+    const wash = ctx.createRadialGradient(256,42,4,256,42,190);
+    wash.addColorStop(0,"#ffda9e30");
+    wash.addColorStop(1,"#ffda9e00");
+    ctx.save();
+    ctx.scale(1,.62);
+    ctx.fillStyle=wash;
+    ctx.fillRect(0,0,512,320);
+    ctx.restore();
     ctx.shadowColor = "#f7e7bd"; ctx.shadowBlur = 24; ctx.strokeStyle = "#fff2cf"; ctx.lineWidth = 5;
     ctx.strokeRect(33, 28, 446, 264);
     ctx.shadowBlur = 0; ctx.clearRect(40, 35, 432, 250);
     const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace; return texture;
   }, []);
   useEffect(() => () => map.dispose(), [map]);
-  useFrame((_, delta) => { if (material.current) material.current.opacity = THREE.MathUtils.lerp(material.current.opacity, active ? 0.95 : 0.12, reduced ? 1 : 1 - Math.exp(-delta * 8)); });
+  useFrame((_, delta) => { if (material.current) material.current.opacity = THREE.MathUtils.lerp(material.current.opacity, active ? 0.95 : evening ? 0.53 : 0.12, reduced ? 1 : 1 - Math.exp(-delta * 8)); });
   return <mesh position={[0, 1.8, 0.13]} raycast={() => {}}><planeGeometry args={[6.6, 4.1]} /><meshBasicMaterial ref={material} map={map} transparent opacity={0.12} depthWrite={false} toneMapped={false} /></mesh>;
 }
 
@@ -320,8 +339,8 @@ function GalleryCamera({ mode, selected, explorePose, reduced, introDone, onIntr
       if (t >= 1) onIntroDone();
     }
     if (mode === "explore") {
-      const rawScroll = Math.min(WORK.length + 2, window.scrollY / Math.max(1, window.innerHeight));
-      scrollPosition.current += THREE.MathUtils.clamp(rawScroll - scrollPosition.current, -dt * 0.9, dt * 0.9);
+      const rawScroll = Math.min(WORK.length + 3, window.scrollY / Math.max(1, window.innerHeight));
+      scrollPosition.current = reduced ? rawScroll : scrollPosition.current + THREE.MathUtils.clamp(rawScroll - scrollPosition.current, -dt * 0.9, dt * 0.9);
       const chapter = scrollPosition.current;
       const scroll = chapter >= 6 ? chapter - 1 : Math.min(chapter, 5);
       if (Math.abs(chapter - lastScroll.current) > 0.001) {
@@ -363,6 +382,14 @@ function GalleryCamera({ mode, selected, explorePose, reduced, introDone, onIntr
           const windowLook = new THREE.Vector3(room.x + 11.5, 3.1, room.z - 5.9);
           desired.current.position.lerpVectors(a.position, windowView, end);
           desired.current.target.lerpVectors(a.target, windowLook, end);
+          const exit = THREE.MathUtils.smoothstep(scroll - WORK.length - 1, 0, 1);
+          if (exit > 0) {
+            const approach = new THREE.Vector3(terraceDoor.x, 2.65, terraceDoor.z + 3.2);
+            const terrace = new THREE.Vector3(terraceDoor.x, 1.82, terraceDoor.z - 3.15);
+            if (exit < .38) desired.current.position.lerpVectors(windowView, approach, exit / .38);
+            else desired.current.position.lerpVectors(approach, terrace, (exit - .38) / .62);
+            desired.current.target.lerpVectors(windowLook, new THREE.Vector3(terraceDoor.x - .65, 1.54, terraceDoor.z - 14), THREE.MathUtils.smoothstep(exit, 0, .34));
+          }
           direction.current.copy(desired.current.target).sub(desired.current.position).normalize();
         }
       }
@@ -416,12 +443,17 @@ function OpeningFrame({ onReady }: { onReady: () => void }) {
 }
 
 function Scene({ ready, onReady, mode, selected, hovered, setHovered, select, explorePose, reduced, introDone, onIntroDone, mobileMove, quality }: { ready: boolean; onReady: () => void; mode: Mode; selected: number | null; hovered: number | null; setHovered: (value: number | null) => void; select: (value: number) => void; explorePose: React.MutableRefObject<Pose>; reduced: boolean; introDone: boolean; onIntroDone: () => void; mobileMove: React.MutableRefObject<{ forward: number; side: number }>; quality: boolean }) {
+  const [evening,setEvening]=useState(false);
+  const [projecting,setProjecting]=useState(false);
+  useEffect(()=>{if(mode!=="explore")setProjecting(false);},[mode]);
 
   return <>
-    <ExhibitionArchitecture quality={quality} />
+    <ExhibitionArchitecture quality={quality} evening={evening} reduced={reduced} />
+    <Suspense fallback={null}><HouseObjects enabled={ready && mode==="explore"} reduced={reduced} evening={evening} setEvening={setEvening} projecting={projecting} setProjecting={setProjecting}/></Suspense>
     <GardenHall quality={quality} />
-    <Suspense fallback={null}><GalleryArchitecture /><DecorativePhotos /><Cabinetry reduced={reduced} enabled={mode === "explore"}/>{!ready && <OpeningFrame onReady={onReady}/>}</Suspense>
-    {WORK.map((project, index) => <Display wallPlayback={mode !== "focus"} key={project.slug} project={project} index={index} active={selected === index} hovered={hovered === index} onHover={setHovered} onSelect={select} reduced={reduced} />)}
+    <Suspense fallback={null}><GardenTerrace enabled={mode==="explore"} reduced={reduced} evening={evening} compact={!quality}/></Suspense>
+    <Suspense fallback={null}><GalleryArchitecture /><DecorativePhotos /><Cabinetry select={select} reduced={reduced} enabled={mode === "explore"}/>{!ready && <OpeningFrame onReady={onReady}/>}</Suspense>
+    {WORK.map((project, index) => <Display evening={evening} wallPlayback={mode !== "focus" && !(projecting && project.slug==="movie-booking-system")} key={project.slug} project={project} index={index} active={selected === index} hovered={hovered === index} onHover={setHovered} onSelect={select} reduced={reduced} />)}
     {WORK.map((project, index) => <FloorPoint key={project.slug} index={index} onClick={select} />)}
     {ready && <GalleryCamera mode={mode} selected={selected} explorePose={explorePose} reduced={reduced} introDone={introDone} onIntroDone={onIntroDone} mobileMove={mobileMove} />}
   </>;
@@ -500,7 +532,7 @@ export default function Gallery() {
       ))}</div><div className={styles.entryChoices}><button onClick={()=>document.querySelector("[data-project-index]")?.scrollIntoView({behavior: reduced ? "instant" : "smooth"})}>Guided tour ↓</button><Link href="/projects">Browse projects ↗</Link></div></div><span className={styles.chapterNumber}>00</span></section>
       {WORK.map((project, index) => <Fragment key={project.slug}><section data-project-index={index} className={`${styles.storyChapter} ${styles.wallChapter}`}><div><span className={styles.kicker}>{String(index + 1).padStart(2, "0")} / {roomFor(index).name}</span><h2>{project.title}</h2><p>{project.outcome}</p><span className={styles.storyTags}>{project.tags.slice(0, 3).join(" / ")}</span><button aria-label={`Open project: ${project.title}`} onClick={() => select(index)}><span className={styles.projectCue} aria-hidden="true" />Open project ↗</button></div><span className={styles.chapterNumber}>{String(index + 1).padStart(2, "0")}</span></section>{index === 4 && <section className={styles.storyChapter} aria-label="Glass garden hall"><div><span className={styles.kicker}>THE GLASS GARDEN HALL</span></div></section>}</Fragment>)}
       <section className={styles.storyChapter}><div><span className={styles.kicker}>THE GARDEN ROOM · A MOMENT TO PAUSE</span><h2>Look out.<br /><em>Imagine what’s next.</em></h2><p>Take in the light, the view, and the ideas you’ve just walked through.</p><span className={styles.storyTags}>THE ISLAND · THE WORK · WHAT COMES NEXT</span></div><span className={styles.chapterNumber}>↗</span></section>
-      <section className={styles.storyChapter}><div><span className={styles.kicker}>THE CONVERSATION ROOM</span><h2>Your idea.<br /><em>Our next chapter.</em></h2><p>Have a product in mind, a problem to solve, or something worth building? Let’s talk.</p><a href="mailto:shijilkt27@gmail.com">Start a conversation ↗</a><a className={styles.contactPhone} href="tel:+919061444017">+91 90614 44017</a></div></section>
+      <section className={styles.storyChapter}><div><span className={styles.kicker}>THE GARDEN TERRACE</span><h2>Your idea.<br /><em>Our next chapter.</em></h2><p>Have a product in mind, a problem to solve, or something worth building? Let’s talk.</p><a href="mailto:shijilkt27@gmail.com">Start a conversation ↗</a><a className={styles.contactPhone} href="tel:+919061444017">+91 90614 44017</a></div></section>
     </div>
     <header className={styles.topbar}><Link className={styles.brand} href="/Nwisland">SHIJIL<span>.DEV</span></Link><span className={styles.index}>ASA SHIJIL’S PROJECT GALLERY</span><Link className={styles.exit} href="/Nwisland">Island ↗</Link></header>
     {mode === "intro" && <section className={styles.welcome} aria-label="Gallery introduction"><span className={styles.kicker}>WELCOME TO THE EXHIBITION</span><h1>Ideas made<br /><em>tangible.</em></h1><p>Explore projects I’ve built. Scroll through the house, then select a wall display to open its project.</p><button onClick={skip}>Guided tour <span>↗</span></button><Link className={styles.skip} href="/projects">Browse projects ↗</Link></section>}
@@ -514,4 +546,3 @@ export default function Gallery() {
     </>}
   </main>;
 }
-
