@@ -4,7 +4,8 @@ import { Html, RoundedBox, useTexture } from "@react-three/drei";
 import { GroundedSkybox } from "three/examples/jsm/objects/GroundedSkybox.js";
 import { LevaPanel, useControls, useCreateStore } from "leva";
 import * as THREE from "three";
-import { Grass, Border } from "./HallPlanting";
+import { useGLTF } from "@react-three/drei";
+import { groundShade } from "./TerraceLandscape";
 
 const MAPS = ["Diffuse", "nor_gl", "arm"];
 function useSurface(name: string, repeat: number) {
@@ -44,28 +45,60 @@ function Interior() {
   </>;
 }
 
-function Grounds() {
-  const ground = useTexture("/textures/hall/grass_ground-Diffuse.webp");
-  useEffect(() => {
-    ground.colorSpace = THREE.SRGBColorSpace;
-    ground.wrapS = ground.wrapT = THREE.RepeatWrapping;
-    ground.anisotropy = 4;
-    ground.needsUpdate = true;
-  }, [ground]);
+function Grounds({quality}: {quality:boolean}) {
+  const {scene} = useGLTF("/models/terrace/hall.glb", "/models/terrace/draco/");
+  const [grass,normal,stone,mulch,leaf,shade] = useTexture([
+    "/textures/hall/grass_ground-Diffuse.webp", "/textures/hall/grass_ground-nor_gl.webp",
+    "/textures/hall/concrete_floor-Diffuse.webp", "/models/terrace/mulch.webp",
+    "/models/terrace/leaf-veins.webp", "/models/terrace/hall-shade.png"
+  ]);
+  const garden = useMemo(()=>{
+    const maps = [grass,normal,stone,mulch,leaf].map((source,i)=>{
+      const t=source.clone();
+      t.colorSpace=i===1?THREE.NoColorSpace:THREE.SRGBColorSpace;
+      t.flipY=i<2;
+      if(i!==4) {
+        t.wrapS=t.wrapT=THREE.RepeatWrapping;
+        if(i<2) t.repeat.set(13,8);
+        else t.repeat.setScalar(.68);
+      }
+      t.anisotropy=quality?4:2;
+      t.needsUpdate=true;
+      return t;
+    });
+    const model=scene.clone();
+    const lawn=new THREE.MeshStandardMaterial({map:maps[0],normalMap:maps[1],roughness:1,color:"#879e65"});
+    lawn.normalScale.setScalar(.42);
+    // Blender path starts 6.81 m from its origin, just beyond the sill.
+    const transform=new THREE.Vector4(21.2,4.25,-1,1);
+    groundShade(lawn,shade,transform);
+    const materials=[lawn];
+    model.traverse(o=>{
+      if(!(o instanceof THREE.Mesh)) return;
+      const m=o.material.clone() as THREE.MeshStandardMaterial;
+      materials.push(m);
+      o.material=m;
+      if(m.name==="Mulch"||m.name==="Limestone"){
+        m.map=maps[m.name==="Mulch"?3:2];
+        groundShade(m,shade,transform);
+      } else if(m.name==="Leaves"||m.name==="Crown"){
+        m.map=maps[4];
+        m.color.set("#aabe85");
+      } else if(m.name==="Bark") m.map=maps[2];
+    });
+    return {model,lawn,materials,maps};
+  },[grass,normal,stone,mulch,leaf,shade,quality]);
+  useEffect(()=>()=>{garden.materials.forEach(m=>m.dispose());garden.maps.forEach(t=>t.dispose())},[garden]);
   return <>
-    {[[3,16,21,20],[10.25,0,6.5,12]].map(([x,z,w,d])=><mesh key={x} position={[x,-.19,z]} rotation={[-Math.PI/2,0,0]} receiveShadow>
-      <planeGeometry args={[w,d]} onUpdate={g=>{
-        const uv=g.attributes.uv, pos=g.attributes.position;
-        for(let i=0;i<uv.count;i++) uv.setXY(i,(x+pos.getX(i))/2.3,(pos.getY(i)-z)/2.3);
-        uv.needsUpdate=true;
-      }}/>
-      <meshLambertMaterial map={ground}/>
-    </mesh>)}
-    {Array.from({length:12},(_,i)=><RoundedBox key={i} position={[3+(7+i*1.2)*.13,-.10,7+i*1.2]} args={[1.45,.12,.96]} radius={.05} smoothness={1} receiveShadow><meshStandardMaterial color="#adab94" roughness={.83}/></RoundedBox>)}
-    <Border flowers/>
+    <primitive object={garden.model} position={[3,0,-.45]} rotation-y={Math.PI}/>
+    <mesh position={[3,-.158,15]} rotation-x={-Math.PI/2} material={garden.lawn}>
+      <planeGeometry args={[29,18]}/>
+    </mesh>
+    <mesh position={[11,-.158,0]} rotation-x={-Math.PI/2} material={garden.lawn}>
+      <planeGeometry args={[8,12]}/>
+    </mesh>
   </>;
 }
-
 function GardenBackdrop({ visible }: { visible: boolean }) {
   const map = useTexture("/textures/hall/garden-panorama.webp");
   const sky = useMemo(() => {
@@ -85,12 +118,19 @@ function GardenExterior({ quality, visible }: { quality: boolean; visible: boole
   const group = useRef<THREE.Group>(null);
   const { gl, camera, scene } = useThree();
   useEffect(() => {
-    if (group.current) void gl.compileAsync(group.current, camera, scene);
+    if (!group.current) return;
+    const root=group.current;
+    root.traverse(node=>{
+      if (!(node instanceof THREE.Mesh)) return;
+      for(const mat of [node.material].flat()) for(const value of Object.values(mat))
+        if(value instanceof THREE.Texture) gl.initTexture(value);
+    });
+    void gl.compileAsync(root, camera, scene);
   }, [gl, camera, scene, quality]);
-  return <group ref={group}>
+  return <group ref={group} visible={visible}>
     <GardenBackdrop visible={visible}/>
-    <Grounds/>
-    <Grass density={quality ? 6000 : 2000}/>
+    <Grounds quality={quality}/>
+    
   </group>;
 }
 
@@ -121,20 +161,14 @@ export default function GardenHall({quality}:{quality:boolean}) {
   const [near,setNear]=useState(false);
   const debug = useMemo(() => new URLSearchParams(window.location.search).has("hallDebug"), []);
   const state=useRef(false);
-  const [prepared,setPrepared]=useState(false);
-  const approached=useRef(false);
   useFrame(({camera})=>{
     const p=camera.position;
-    if (!approached.current && p.x > 5 && p.x < 31 && p.z > -18 && p.z < 20) {
-      approached.current = true;
-      setPrepared(true);
-    }
     const next=p.x>10.2&&p.x<26&&p.z>(state.current?-6:-5)&&p.z<12;
     if(next!==state.current){state.current=next;setNear(next)}
   });
   return <group position={[18.2,0,4.7]}>
     <Suspense fallback={null}><Interior/></Suspense>
-    {prepared && <Suspense fallback={null}><GardenExterior quality={quality} visible={near}/></Suspense>}
+    <Suspense fallback={null}><GardenExterior quality={quality} visible={near}/></Suspense>
     {debug && near && <DebugLighting/>}
 
   </group>;

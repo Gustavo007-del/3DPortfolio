@@ -3,6 +3,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import * as THREE from "three";
 import { projects } from "@/lib/portfolioData";
+import { exhibitOrder } from "./galleryTour";
 import { ROOMS, interactiveStands } from "./houseLayout";
 import styles from "./Gallery.module.css";
 
@@ -131,7 +132,7 @@ function Curtain({reduced,enabled}: {reduced:boolean; enabled:boolean}) {
 function ReadingDesk({kind,position,enabled,reduced}: {kind:"map"|"book";position:XYZ;enabled:boolean;reduced:boolean}) {
   const [open,setOpen]=useState(false),[page,setPage]=useState(0);
   const dialog=useRef<HTMLDialogElement>(null);
-  const project=projects[page];
+  const project=projects[exhibitOrder[page]];
   const toggle=()=>setOpen(v=>!v);
   return <group position={position}>
     <group onClick={e=>{if(enabled && e.delta<5){e.stopPropagation();toggle();}}}><Stand variant={kind === "map" ? "desk" : "library"}/>
@@ -146,7 +147,7 @@ function ReadingDesk({kind,position,enabled,reduced}: {kind:"map"|"book";positio
       <dialog ref={dialog} className={styles.houseDialog} aria-label={kind==="map"?"House floor plan":"Project sketchbook"}>
         <button autoFocus onClick={()=>dialog.current?.close()}>Close ×</button>
         {kind==="map"? <><h2>House floor plan</h2><p>You are in the study. Choose a room to visit.</p><div className={styles.roomMap}>{ROOMS.map((room,i)=><button key={room.name} style={{gridColumn:room.x===0?1:2,gridRow:room.z===6?3:room.z===-8?2:1}} aria-current={i===1?"location":undefined} onClick={()=>{
-          dialog.current?.close();const chapter=document.querySelector<HTMLElement>(`[data-project-index="${Math.min(i*2,projects.length-1)}"]`);
+          dialog.current?.close();const chapter=document.querySelector<HTMLElement>(`[data-project-index="${exhibitOrder.find(index=>Math.floor(index/2)===i)}"]`);
           chapter?.scrollIntoView({behavior:reduced?"instant":"smooth"});
         }}>{room.name}</button>)}</div></>:<>
           <h2>{project.title}</h2><img src={`/exhibits/${project.slug}.jpg`} alt={project.title+" project preview"}/>

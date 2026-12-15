@@ -3,6 +3,7 @@ import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import { useTexture } from "@react-three/drei";
 import * as THREE from "three";
 import { cabinetLocations } from "./houseLayout";
+import { solarCareLogo } from "./galleryTour";
 
 import { ActionLabel } from "./HouseObjects";
 import { projects } from "@/lib/portfolioData";
@@ -13,6 +14,24 @@ type PanelProps = {
   finish: THREE.Material;
 };
 const unitBox = new THREE.BoxGeometry(1, 1, 1);
+
+function SolarCarePanel() {
+  const logo = useTexture(solarCareLogo);
+  useEffect(() => {
+    logo.colorSpace = THREE.SRGBColorSpace;
+    logo.needsUpdate = true;
+  }, [logo]);
+  return <group rotation-x={-.32}>
+    <mesh>
+      <boxGeometry args={[.35,.2,.025]}/>
+      <meshBasicMaterial color="#000" toneMapped={false}/>
+    </mesh>
+    <mesh position-z={.013}>
+      <planeGeometry args={[.17,.17]}/>
+      <meshBasicMaterial map={logo} transparent toneMapped={false}/>
+    </mesh>
+  </group>;
+}
 
 function Panel({ position, size, finish }: PanelProps) {
   return <mesh position={position} scale={size} geometry={unitBox} material={finish} dispose={null} receiveShadow />;
@@ -53,8 +72,9 @@ function Cabinet({ location, wood, brass, reduced, enabled, select }: {
           select(projects.findIndex(p=>p.slug===(i===0?"movie-booking-system":"3d-island-portfolio")));
         };
         return <group key={name} position-x={(i-1)*.48} onClick={event=>{event.stopPropagation();if(enabled && event.delta<5)activate();}}>
-          {i===1 ? <mesh><coneGeometry args={[.18,.23,7]}/><meshStandardMaterial color="#739560"/></mesh> : <mesh rotation-x={-.32}><boxGeometry args={[.35,.2,.025]}/><meshStandardMaterial color={i===0?"#eeb979":"#284e79"}/></mesh>}
-          {i===2 && [-.09,0,.09].map(x=><mesh key={x} position={[x,0,.02]} rotation-x={-.32}><boxGeometry args={[.008,.2,.005]}/><meshBasicMaterial color="#b4d6e5"/></mesh>)}
+          {i===0 && <mesh rotation-x={-.32}><boxGeometry args={[.35,.2,.025]}/><meshStandardMaterial color="#eeb979"/></mesh>}
+          {i===1 && <mesh><coneGeometry args={[.18,.23,7]}/><meshStandardMaterial color="#739560"/></mesh>}
+          {i===2 && <SolarCarePanel/>}
         </group>;
       })}
       <ActionLabel position={[0,-.5,.4]} enabled={enabled}>

@@ -2,6 +2,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useTexture } from "@react-three/drei";
 import * as THREE from "three";
+import CourtyardProjects from "./CourtyardProjects";
 import TerraceLandscape from "./TerraceLandscape";
 import { ActionLabel } from "./HouseObjects";
 
@@ -11,16 +12,16 @@ function Beam({at, size, color}: {at:[number,number,number]; size:[number,number
   return <mesh position={at} receiveShadow><boxGeometry args={size}/><meshStandardMaterial color={color} roughness={.76}/></mesh>;
 }
 
-export default function GardenTerrace({enabled,reduced,evening,compact}:{enabled:boolean; reduced:boolean; evening:boolean; compact:boolean}) {
+export default function GardenTerrace({enabled,reduced,evening,compact,children}:{enabled:boolean; reduced:boolean; evening:boolean; compact:boolean; children?:React.ReactNode}) {
   const oak = useTexture("/textures/house/wood_table_001/diff.jpg");
   useEffect(() => { oak.colorSpace = THREE.SRGBColorSpace; }, [oak]);
-  const [approached,setApproached] = useState(false);
+
   const landscape = useRef<THREE.Group>(null);
   const hinge=useRef<THREE.Group>(null);
   const [manual,setManual]=useState(false);
 
   useFrame(({camera},dt)=>{
-    if (!approached && camera.position.z < -21) setApproached(true);
+
     if (landscape.current) landscape.current.visible = camera.position.z < -27;
     if(!hinge.current)return;
     const dx=camera.position.x-terraceDoor.x,dz=camera.position.z-terraceDoor.z;
@@ -38,8 +39,8 @@ export default function GardenTerrace({enabled,reduced,evening,compact}:{enabled
       {[-1,1].map(side=><Beam key={side} at={[1.83,1.33,side*.085]} size={[.23,.045,.1]} color="#c49a57"/>)}
     </group>
     <ActionLabel enabled={enabled} position={[1.5,1.65,.35]}><button aria-pressed={manual} onClick={toggle}>{manual?"Release door":"Hold door open"}</button></ActionLabel>
-    <group ref={landscape} visible={false}>
-      {approached && <Suspense fallback={null}><TerraceLandscape compact={compact} evening={evening} reduced={reduced}/></Suspense>}
+    <group ref={landscape}>
+      <Suspense fallback={null}><TerraceLandscape compact={compact} evening={evening} reduced={reduced}/><CourtyardProjects/>{children}</Suspense>
     </group>
   </group>;
 }

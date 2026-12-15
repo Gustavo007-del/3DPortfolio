@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useRef } from "react";
-import { useFrame, useLoader } from "@react-three/fiber";
+import { useEffect, useMemo } from "react";
+import { useLoader } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import * as THREE from "three";
+
+import ReflectingPool from "./ReflectingPool";
 
 const folder = "/models/terrace/";
 const hall = "/textures/hall/";
@@ -23,59 +25,30 @@ const surfaces = {
 };
 
 const compactSurfaces = {...surfaces, sky: folder + "garden-nook-mobile.webp"};
+export function preloadTerrace(compact: boolean) {
+  useLoader.preload(THREE.TextureLoader, Object.values(compact ? compactSurfaces : surfaces));
+  useGLTF.preload(folder + (compact ? "courtyard-mobile.glb" : "courtyard.glb"), folder + "draco/");
+}
+
 const surfaceKeys = Object.keys(surfaces) as (keyof typeof surfaces)[];
 
 // Both the lawn and the paving sample the Blender shadow bake in garden metres.
 // The UVs are independent of each material's repeating detail maps.
-function groundShade(material: THREE.MeshStandardMaterial, shade: THREE.Texture) {
+export function groundShade(material: THREE.MeshStandardMaterial, shade: THREE.Texture, transform = new THREE.Vector4(5,-37.7,1,-1)) {
   material.onBeforeCompile = shader => {
     shader.uniforms.courtyardShade = { value: shade };
-    shader.vertexShader = "varying vec2 vGroundShade;\n" + shader.vertexShader.replace(
+    shader.uniforms.gardenTransform = { value: transform };
+    shader.vertexShader = "uniform vec4 gardenTransform; varying vec2 vGroundShade;\n" + shader.vertexShader.replace(
       "#include <project_vertex>",
       `#include <project_vertex>
        vec4 gardenPosition = modelMatrix * vec4(transformed, 1.);
-       vGroundShade = vec2((gardenPosition.x - 5. + 16.) / 32., (-gardenPosition.z - 37.7) / 24.);`
+       vGroundShade = ((gardenPosition.xz - gardenTransform.xy) * gardenTransform.zw + vec2(16.,0.)) / vec2(32.,24.);`
     );
     shader.fragmentShader = "uniform sampler2D courtyardShade; varying vec2 vGroundShade;\n" +
       shader.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
         float gardenSunMask = texture2D(courtyardShade, clamp(vGroundShade, 0., 1.)).r;
         diffuseColor.rgb *= mix(vec3(.22,.28,.33), vec3(1.), gardenSunMask * gardenSunMask);`);
   };
-}
-
-function ReflectingPool({sky, reduced, evening}: {sky: THREE.Texture; reduced: boolean; evening: boolean}) {
-  const uniforms = useMemo(() => ({ panorama: {value:sky}, time: {value:0}, daylight: {value:1} }), [sky]);
-  useFrame(({camera}, dt) => {
-    if (!reduced && camera.position.z < -32) uniforms.time.value += Math.min(dt,.08);
-    uniforms.daylight.value = evening ? .39 : 1;
-  });
-  return <mesh position={[2.85,.271,-9.25]} rotation-x={-Math.PI/2}>
-    <planeGeometry args={[1.66,4.48]}/>
-    <shaderMaterial uniforms={uniforms} vertexShader={`
-      varying vec3 vWorld; varying vec2 vBasin;
-      void main() {
-        vBasin = position.xy;
-        vWorld = (modelMatrix * vec4(position,1.)).xyz;
-        gl_Position = projectionMatrix * viewMatrix * vec4(vWorld,1.);
-      }`} fragmentShader={`
-      uniform sampler2D panorama; uniform float time, daylight;
-      varying vec3 vWorld; varying vec2 vBasin;
-      void main() {
-        vec2 delta = vBasin - vec2(0.,1.94);
-        float r = length(delta);
-        float ripple = .058 * cos(r*47.-time*5.) * exp(-2.7*r);
-        vec2 slope = ripple * delta / max(.015,r) + .009 * vec2(sin(vBasin.y*12.+time),cos(vBasin.x*16.-time*.7));
-        vec3 n = normalize(vec3(slope.x,1.,-slope.y));
-        vec3 eye = normalize(cameraPosition-vWorld);
-        vec3 ray = reflect(-eye,n);
-        vec2 uv = vec2(atan(ray.x,-ray.z)*.15915494+.48,asin(clamp(ray.y,-1.,1.))*.31830989+.5);
-        vec3 reflection = texture2D(panorama,uv).rgb;
-        float fresnel = .075+.925*pow(1.-clamp(dot(n,eye),0.,1.),4.);
-        vec3 water = mix(vec3(.024,.082,.068), reflection, .23+.73*fresnel);
-        gl_FragColor=vec4(daylight*(water+max(ripple,0.)*.48),1.);
-        #include <colorspace_fragment>
-      }`}/>
-  </mesh>;
 }
 
 export default function TerraceLandscape({compact, evening, reduced}: {compact:boolean; evening:boolean; reduced:boolean}) {

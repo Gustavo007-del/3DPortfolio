@@ -13,7 +13,8 @@ DEST = ROOT / "public" / "models" / "terrace"
 DEST.mkdir(parents=True, exist_ok=True)
 rng = random.Random(819)
 U = rng.uniform
-COMPACT = "--compact" in sys.argv
+HALL = "--hall" in sys.argv
+COMPACT = HALL or "--compact" in sys.argv
 leaf_counts = defaultdict(int)
 TAU = math.tau
 sin, cos = math.sin, math.cos
@@ -132,6 +133,7 @@ for row in range(10):
         box("Limestone",(left+length/2,.34+row*.68,-.038),(max(.025,length-.012),.668,.076),
             toned(STONE,U(.81,1.13)),bevel=.009)
         left+=length
+if HALL: batches.clear()
 def edge_point(y, across):
     slope = .44*cos((y-6)*.40)-.09
     normal_scale = 1/math.sqrt(1+slope*slope)
@@ -151,7 +153,7 @@ for side in [-1,1]:
     pts=[]
     for i in range(47):
         y=6.82+i*.245
-        poolside=side==1 and y<12
+        poolside=not HALL and side==1 and y<12
         edge=.98 if poolside else 3.75+.42*sin(y*1.8)
         inner=.90 if poolside else 1.02+.10*sin(y*1.3)
         for across in [inner,edge]:
@@ -159,6 +161,10 @@ for side in [-1,1]:
             pts.append((x,y,-.145))
     faces=[(i,i+1,i+3,i+2) if side==1 else (i+2,i+3,i+1,i) for i in range(0,len(pts)-2,2)]
     add("Mulch",pts,faces,(.30,.20,.115))
+
+if HALL:
+    hall_beds = batches
+    batches = defaultdict(Batch)
 
 # Timber pergola with individual joints, bronze shoes and exposed fixing pins.
 for x in [-2.9,2.9]:
@@ -244,7 +250,10 @@ def tree(x,y,height,spread):
             branch(start.lerp(tip,U(.56,1)),vec,length*U(.66,.85),radius*.49,level+1)
     branch(trunk,Vector((.08,-.06,1)).normalized(),height*.38,height*.021,0)
 
-tree(-4.15,8.7,6.0,1.22)
+if HALL:
+    batches = hall_beds
+    leaf_counts.clear()
+tree(-4.15,9.8 if HALL else 8.7,6.0,1.22)
 tree(5.6,13.6,5.8,1.16)
 tree(-6.5,19.7,5.5,1.35)
 
@@ -274,7 +283,7 @@ def salvia(x,y,s):
 for side in [-1,1]:
     for j in range(77):
         y=U(6.9,18.5); x=path_x(y)+side*U(1.30,3.95)
-        if 1.55<x<4.15 and 6.55<y<12.05: continue
+        if not HALL and 1.55<x<4.15 and 6.55<y<12.05: continue
         scale=U(.68,1.26)
         if j%5==0:
             fern(x,y,scale)
@@ -288,6 +297,13 @@ for side in [-1,1]:
                 leaf((x,y,-.14),a,U(.19,.58)*scale,U(.008,.020) if grassy else U(.045,.115),
                      U(.18,.64)*scale,scale*U(.12,.28),toned(tone,U(.75,1.25)))
 
+if HALL:
+    for side in (-1,1):
+        for i in range(16):
+            fern(side*U(4.1,7.8),U(7.1,10.8),U(.8,1.6))
+    hall_plants = batches
+    batches = defaultdict(Batch)
+
 # Low path lanterns with louvered shades and frosted light cores.
 for y in [7.4,10.7,14.1,16.5]:
     x=path_x(y)-1.17
@@ -296,8 +312,30 @@ for y in [7.4,10.7,14.1,16.5]:
     for h in [.55,.60,.65,.70]:
         lathe("Bronze",x,y,-.13,[(.10,h),(.11,h+.012),(.08,h+.024)],BRONZE,16)
 
+# Short returns enclose the garden. Batch the brick courses and dressed coping
+# into the original wall finishes, including the outdoor project hanging bay.
+def garden_wall(cx, cy, columns, courses, angle):
+    for row in range(courses):
+        span=columns*.55
+        left=-span/2
+        while left<span/2-.01:
+            length=min(.275 if row%2 and left==-span/2 else .55,span/2-left)
+            d=left+length/2
+            box("Brick",(cx+d*cos(angle),cy+d*sin(angle),-.045+row*.19),
+                (length-.01,.32,.182),toned((.44,.28,.18),U(.85,1.13)),angle)
+            left+=length
+    for col in range(columns):
+        d=(col-(columns-1)/2)*.55
+        box("Limestone",(cx+d*cos(angle),cy+d*sin(angle),courses*.19-.082),
+            (.544,.43,.105),toned(STONE,.85),angle,.009)
+
+garden_wall(4.68,12.7,12,12,0)
+garden_wall(7.85,15.22,9,7,math.pi/2)
+garden_wall(-7.65,13.4,16,6,math.pi/2)
+
 # Attach meter-scaled, box-projected UVs and linear vertex tints. Linked image
 # maps are assigned by the web scene so existing gallery downloads are shared.
+if HALL: batches = hall_plants
 all_verts,all_faces=[],[]
 for name,b in batches.items():
     mesh=bpy.data.meshes.new(name)
@@ -335,7 +373,7 @@ for name,b in batches.items():
 
 # Bake sunlight and sky occlusion into a shared ground-space shadow map. This
 # also gives low-end devices contact shadows without a real-time shadow pass.
-if not COMPACT:
+if HALL or not COMPACT:
     tree_bvh=BVHTree.FromPolygons(all_verts,all_faces)
     size=512
     pixels=[]
@@ -358,10 +396,9 @@ if not COMPACT:
     shadow=bpy.data.images.new("Ground irradiance",width=size,height=size,alpha=False)
     shadow.colorspace_settings.name="Non-Color"
     shadow.pixels.foreach_set(pixels)
-    shadow.filepath_raw=str(DEST/"courtyard-shade.png")
+    shadow.filepath_raw=str(DEST/("hall-shade.png" if HALL else "courtyard-shade.png"))
     shadow.file_format="PNG"
     shadow.save()
-bpy.ops.export_scene.gltf(filepath=str(DEST/("courtyard-mobile.glb" if COMPACT else "courtyard.glb")),export_format="GLB",
+bpy.ops.export_scene.gltf(filepath=str(DEST/("hall.glb" if HALL else "courtyard-mobile.glb" if COMPACT else "courtyard.glb")),export_format="GLB",
     export_draco_mesh_compression_enable=True,export_draco_mesh_compression_level=6,export_draco_position_quantization=14)
 print("Wrote courtyard:",len(batches),"batches,",len(all_faces),"source faces")
-
