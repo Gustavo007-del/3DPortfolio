@@ -83,7 +83,13 @@ export function sunlight(trees) {
   return tex
 }
 
-export const optics=`
+const duskUniform=`
+#ifndef ALPINE_DUSK
+#define ALPINE_DUSK
+uniform float dusk;
+#endif
+`
+export const optics=duskUniform+`
 uniform vec3 sun;
 uniform sampler2D seeds;
 uniform float clock;
@@ -113,7 +119,14 @@ float occlusion(vec3 p) {
     .01*clamp(bunny.y-p.y,0.,1.);
 }
 `
-export const groundLight=`
+export const groundLight=duskUniform+`
+uniform vec2 gate;
+vec3 twilight(vec3 rgb,vec3 world){
+  vec2 d=world.xz-gate;
+  float warm=1.-smoothstep(.0,6.5,length(d));
+  vec3 base=rgb*vec3(.44,.30,.41)+vec3(.008,.018,.043);
+  return mix(rgb,base+warm*vec3(.28,.062,.008),dusk);
+}
 #include <packing>
 float castShadow(vec3 wp) {
   vec4 coord=shadowMat*vec4(wp+vec3(0.,.035,0.),1.);
@@ -213,7 +226,7 @@ export function hills(scene,uniforms) {
       vec3 beach=stones*(.61+.54*sunlit)*vec3(1.2,1.08,.94);
       col=mix(beach*(.7+.3*smoothstep(.0,.26,wp.y)),col,smoothstep(.19,.71,coast));
     }
-    gl_FragColor=vec4(air(col,wp),1.);
+    gl_FragColor=vec4(twilight(air(col,wp),wp),1.);
   }`)
   tileGrid(scene,terrain,n-1,n-1,110,110)
   return terrain.material
@@ -259,7 +272,9 @@ export async function mountains(scene,uniforms) {
       float haze=1.-exp(-length(ray)*(.00024+.00173*exp(-max(0.,wp.y)*.012)));
       col=mix(col*vec3(.78,1.1,1.17),vec3(.427,.660,.84),haze);
       col=mix(col,vec3(1.06,.722,.546),clamp(g*.85+g*.5*exp(-max(0.,wp.y)*.008),0.,1.));
-      gl_FragColor=vec4(col,1.);
+      vec3 evening=col*vec3(.50,.40,.52)+vec3(.049,.038,.06);
+      evening+=vec3(.52,.193,.057)*exp(-max(0.,ray.y)/128.);
+      gl_FragColor=vec4(mix(col,evening,dusk),1.);
     }`,{side:THREE.DoubleSide})
   tileGrid(scene,range,count,rows-1,128,rows-1)
 }
@@ -284,7 +299,11 @@ export function sky(scene,uniforms){
       float clouds=fnoise(uv)*.51+fnoise(uv*2.25)*.244+fnoise(uv*5.5)*.143+fnoise(uv*11.7)*.075+fnoise(uv*28.)*.035;
       tint=mix(tint,vec3(1.,.957,.902),smoothstep(.48,.82,clouds)*.67);
       tint+=vec3(1.,.83,.61)*(.058/(.10+r)+.26*exp(-r*10.)+1.3*exp(-r*112.));
-      gl_FragColor=vec4(tint,1.);
+      float gold=exp(-a*6.7);
+      vec3 sunset=mix(vec3(.10,.105,.177),vec3(1.28,.59,.215),gold);
+      sunset+=vec3(.38,.19,.14)*smoothstep(.38,.71,clouds)*gold;
+      sunset*=1.-.56*smoothstep(.48,.67,clouds);
+      gl_FragColor=vec4(mix(tint,sunset,dusk),1.);
     }`,{side:THREE.BackSide,depthWrite:false})
   dome.frustumCulled=false
   dome.renderOrder=12

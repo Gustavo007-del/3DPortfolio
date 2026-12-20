@@ -1,5 +1,6 @@
 import * as THREE from 'three'
-import {asset,buildWorld,generateTrees,lightDir} from './world.js'
+import {asset,buildWorld,generateTrees,lightDir,smooth} from './world.js'
+import {portal as gate} from './site.js'
 import {u,sky,hills,mountains,randomTexture,sunlight} from './nature.js'
 import {lake} from './lake.js'
 import {meadow} from './meadow.js'
@@ -27,10 +28,12 @@ export async function start({parent,renderer,camera,host,veil,setDpr,enter,signa
   Object.assign(sun.shadow.camera,{left:-19,right:19,top:18,bottom:-18,near:1,far:138})
   sun.shadow.bias=-.00027
   sun.shadow.normalBias=.027
-  scene.add(sun,sun.target,new THREE.HemisphereLight(0xfff8f0,0xe2ce98,1.55))
+  const ambient=new THREE.HemisphereLight(0xfff8f0,0xe2ce98,1.55)
+  scene.add(sun,sun.target,ambient)
   const uniforms={
     sun:u(lightDir),bunny:u(new THREE.Vector3()),clock:u(0),cabinMask:u(new THREE.Vector4()),
-    shadowTex:u(null),shadowMat:u(sun.shadow.matrix),seeds:u(randomTexture()),inGallery:u(false)
+    shadowTex:u(null),shadowMat:u(sun.shadow.matrix),seeds:u(randomTexture()),inGallery:u(false),
+    dusk:u(0),gate:u(new THREE.Vector2(gate.x,gate.z))
   }
   const loader=new THREE.TextureLoader()
   const maps=Object.entries({grassMap:'grass_ground.jpg',leaves:'leafy_grass.jpg',gravel:'rock_ground.jpg',mountainMap:'granite.webp',rock:'rocky_terrain.jpg'})
@@ -44,7 +47,7 @@ export async function start({parent,renderer,camera,host,veil,setDpr,enter,signa
   const zipline=house.then(({timber})=>buildZipline(scene,timber))
   const boat=house.then(({timber})=>buildBoat(scene,timber,uniforms))
   const shop=house.then(({timber})=>buildShop(scene,timber,uniforms.seeds))
-  const portal=buildPortal(scene,uniforms.bunny)
+  const portal=buildPortal(scene,uniforms)
   await new Promise(done=>setTimeout(done,20))
   uniforms.field=u(buildWorld())
   const trees=generateTrees()
@@ -156,7 +159,13 @@ export async function start({parent,renderer,camera,host,veil,setDpr,enter,signa
       store.update()
     }else gateway.arrive(dt)
     const p=playing?rabbit.root.position:camera.position
-    sun.intensity=playing?4.7:4.7-evening*3.4
+    // Twilight is local to the enchanted ridge. Keep the original daylight
+    // around the lake and the existing lighting controls inside the house.
+    const dusk=playing ? 1-smooth(27,58,Math.hypot(p.x-gate.x,p.z-gate.z)) : 0
+    uniforms.dusk.value=dusk
+    sun.intensity=playing?4.7-dusk*2.34:4.7-evening*3.4
+    ambient.intensity=1.55-dusk*.64
+    sun.color.setRGB(1,.738-.27*dusk,.397-.22*dusk)
     updateHuts(controls.doors,p,uniforms.cabinMask.value)
     uniforms.bunny.value.copy(p)
     if(!rabbit.root.visible)uniforms.bunny.value.set(9999,0,9999)

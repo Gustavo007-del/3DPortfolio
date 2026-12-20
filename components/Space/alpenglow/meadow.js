@@ -1,4 +1,4 @@
-import {site,halfWidth,halfDepth,portal} from './site.js'
+import {site,halfWidth,halfDepth,portal,pathShader} from './site.js'
 import * as THREE from 'three'
 import {random} from './world.js'
 import {meshShader,u,optics,groundInfo,groundLight} from './nature.js'
@@ -46,7 +46,9 @@ const plantShader=optics+groundInfo+`
     vec2 house=p-vec2(${site.x.toFixed(2)},${site.z.toFixed(2)});
     if(inGallery && abs(house.x)<${halfWidth+.1} && abs(house.y)<${halfDepth+.1})return true;
     vec2 trail=p-vec2(${portal.x.toFixed(2)},${portal.z.toFixed(2)});
-    if(abs(trail.x)<${portal.width/2+.04} && trail.y>-.32 && trail.y<${portal.run+.45})return true;
+    if(abs(trail.x)<8. && trail.y>-.42 && trail.y<${portal.run+.48}){
+      if(abs(trail.x-(${pathShader}))<${portal.width/2+.035})return true;
+    }
     vec2 d=p-cabinMask.xy;
     vec2 local=mat2(cabinMask.z,cabinMask.w,-cabinMask.w,cabinMask.z)*d;
     return abs(local.x)<2.37 && abs(local.y)<3.06;
@@ -66,7 +68,7 @@ const fragment=groundInfo+groundLight+`
   void main(){
     float shadow=castShadow(wp);
     vec3 c=color*mix(vec3(.43,.56,.78),vec3(1.),shadow);
-    gl_FragColor=vec4(c,1.);
+    gl_FragColor=vec4(twilight(c,wp),1.);
   }`
 export function meadow(scene,uniforms){
   const batches=[]
@@ -171,7 +173,7 @@ export function meadow(scene,uniforms){
         float a=texture2D(mask,st).a;
         if(a<.29) discard;
         vec3 c=color*mix(vec3(.48,.56,.78),vec3(1.),castShadow(wp));
-        gl_FragColor=vec4(c,a);
+        gl_FragColor=vec4(twilight(c,wp),a);
       }`,{side:THREE.DoubleSide,alphaToCoverage:true})
   tufts.renderOrder=2
   tufts.frustumCulled=false

@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Vector3} from 'three'
 import {buildWorld,collisions,generateTrees,height,floorHeight,houseMatrix,toHouse,floor,cabins,insideCabin} from '../components/Space/alpenglow/world.js'
-import {site,portal,ridge,pathY,nearPortal,portalBarrier,crossesPortal} from '../components/Space/alpenglow/site.js'
+import {site,portal,ridge,pathX,pathY,trailHeading,nearPortal,portalBarrier,crossesPortal} from '../components/Space/alpenglow/site.js'
 import {arrival} from '../components/Space/alpenglow/portal.js'
 import {readFileSync} from 'node:fs'
 import {shop,nearShop} from '../components/Space/alpenglow/shop-site.js'
@@ -23,12 +23,13 @@ test('the old exterior is walkable while the gallery arrival is inside the origi
     assert.ok(p.applyMatrix4(toHouse).distanceTo(new Vector3(x,0,z))<.001)
   }
 })
-test('the path, arch and open leaves agree with character movement',()=>{
+test('the winding path clears the pillars and stays above the terrain',()=>{
   const {x,z,radius}=portal
   assert.equal(nearPortal(ridge.x,ridge.z),false)
   assert.equal(nearPortal(x,z+1.5),true)
   for(let i=0;i<=100;i++){
     const pz=z+portal.run*i/100
+    const x=pathX(pz)
     for(const dx of [-.56,0,.56]){
       assert.ok(clear(x+dx,pz))
       assert.ok(Math.abs(floorHeight(x+dx,pz)-pathY(pz)-.075)<.001)
@@ -39,14 +40,41 @@ test('the path, arch and open leaves agree with character movement',()=>{
     assert.ok(portalBarrier(x+s*(radius+.1),z))
     assert.ok(portalBarrier(x+s*(radius+.56),z+.74))
     assert.ok(!clear(x+s*(radius+.1),z))
-    assert.ok(clear(x+2.5*s,z))
+    assert.ok(clear(x+3.65*s,z))
     assert.ok(crossesPortal(x,z+s*.65,x+.2,z-s*.24))
     assert.ok(!crossesPortal(x+s*2,z+.42,x+s*2,z-.42))
   }
   assert.ok(!crossesPortal(x,z+1,x,z+.01))
   assert.ok(!crossesPortal(x,z,x,z))
 })
-test('the exported portal has a walkable stone path and separate trimmed doors',()=>{
+test('guided walks and sprints round both bends and cross the threshold',()=>{
+  for(const speed of [4.1,9])for(const dt of [1/60,.05,.07]){
+    const damping=1-Math.exp(-14*dt)
+    let {x,z}=ridge, vx=0, vz=0, length=0, turns=0, sign=0
+    let entered=false
+    for(let i=0;i<Math.ceil(8/dt);i++){
+      const angle=trailHeading(x,z,speed===9)
+      vx+=(-Math.sin(angle)*speed-vx)*damping
+      vz+=(-Math.cos(angle)*speed-vz)*damping
+      const nx=x+vx*dt,nz=z+vz*dt
+      assert.ok(clear(nx,nz))
+      assert.ok(Math.abs(nx-pathX(nz))<.36)
+      length+=Math.hypot(nx-x,nz-z)
+      if(Math.abs(vx)>.3 && Math.sign(vx)!==sign){
+        if(sign)turns++
+        sign=Math.sign(vx)
+      }
+      if(crossesPortal(x,z,nx,nz)){entered=true;break}
+      x=nx
+      z=nz
+    }
+    assert.ok(entered)
+    assert.equal(turns,2)
+    assert.ok(length>25 && length<27)
+    assert.ok(nearPortal(x,z))
+  }
+})
+test('the web model includes the full trail and a clear, tall basalt arch',()=>{
   const glb=readFileSync(new URL('../public/alpenglow/models/portal.glb',import.meta.url))
   const json=JSON.parse(glb.toString('utf8',20,20+glb.readUInt32LE(12)))
   const parts=json.meshes.flatMap(mesh=>mesh.primitives)
@@ -54,9 +82,10 @@ test('the exported portal has a walkable stone path and separate trimmed doors',
   const path=parts.find(part=>json.materials[part.material].name==='Flagstones')
   const {max}=json.accessors[path.attributes.POSITION]
   assert.ok(max[2]>portal.run && max[2]<portal.run+.6)
-  const hinges=json.nodes.filter(n=>n.name.startsWith('Hinge'))
-  assert.equal(hinges.length,2)
-  for(const hinge of hinges)assert.ok(Math.abs(Math.abs(hinge.translation[0])-portal.radius)<.001)
+  const basalt=parts.find(part=>json.materials[part.material].name==='Basalt')
+  assert.ok(json.accessors[basalt.attributes.POSITION].max[1]>portal.spring+portal.crown)
+  assert.ok(json.accessors[path.attributes.POSITION].min[0]<-6.5)
+  assert.ok(json.extensionsUsed.includes('EXT_meshopt_compression'))
 })
 test('cabins and shop retain working entrances',()=>{
   const [x,z,a,s]=cabins[0]

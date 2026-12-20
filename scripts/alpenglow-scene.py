@@ -13,7 +13,7 @@ root=Path(__file__).resolve().parents[1]
 out=root/'assets'/'blender'/'alpenglow'
 models=root/'public'/'alpenglow'/'models'
 textures=root/'public'/'alpenglow'/'textures'
-output=(root/'build' if '--staging' in sys.argv else out)/'Alpenglow.blend'
+output=(root/'build/solstice' if '--staging' in sys.argv else out)/'Alpenglow.blend'
 if output.exists(): raise FileExistsError('Move your edited Alpenglow.blend before rebuilding.')
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene=bpy.context.scene
@@ -323,8 +323,8 @@ def setup_view():
     data.clip_start=.052
     data.clip_end=3000
     ridge=layout['ridge']
-    cam.location=(ridge['x'],-ridge['z']-math.cos(.355)*4.35,layout['spawn']+.322+4.35*math.sin(.355))
-    cam.rotation_euler=(math.pi/2-.155,0,0)
+    cam.location=(ridge['x'],-ridge['z']-math.cos(.292)*4.6,layout['spawn']+.322+4.6*math.sin(.292))
+    cam.rotation_euler=(math.pi/2-.092,0,0)
     scene.camera=cam
     for screen in bpy.data.screens:
         for area in screen.areas:

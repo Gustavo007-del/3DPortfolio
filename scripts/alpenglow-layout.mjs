@@ -4,7 +4,7 @@ import { writeFileSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import * as THREE from 'three'
 import { houseMatrix, buildWorld, generateTrees, cabins, height, floorHeight, lightDir, random, forest } from '../components/Space/alpenglow/world.js'
-import { ridge, portal } from '../components/Space/alpenglow/site.js'
+import { ridge, portal, onTrail } from '../components/Space/alpenglow/site.js'
 import { hills } from '../components/Space/alpenglow/nature.js'
 import { banks } from '../components/Space/alpenglow/forest.js'
 
@@ -37,8 +37,8 @@ const rng=random(741)
 const ground=[]
 // Representative editable grass and wildflowers at the starting camera.
 for(let i=0;i<42800;i++){
-  const x=ridge.x+(rng()-.5)*11,z=ridge.z+rng()*11-9
-  if(Math.abs(x-portal.x)<portal.width/2+.04 && z>portal.z-.32 && z<ridge.z+.45)continue
+  const x=ridge.x+1.5+(rng()-.5)*14,z=ridge.z+rng()*(portal.run+5)-portal.run-2
+  if(onTrail(x,z,.04))continue
   ground.push(x,height(x,z),z,rng(),rng(),rng())
 }
 write('plants',new Float32Array(ground))

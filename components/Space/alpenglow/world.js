@@ -1,4 +1,4 @@
-import {site,halfWidth,halfDepth,portal,portalBarrier,houseTransform,pathY} from './site.js'
+import {site,halfWidth,halfDepth,portal,portalBarrier,houseTransform,pathX,pathY,onTrail} from './site.js'
 import * as THREE from 'three'
 import {deckFloor,stationBarrier} from './zipline-path.js'
 import {onDock,dock,dockBarrier} from './dock.js'
@@ -63,9 +63,10 @@ export const toHouse=houseMatrix.clone().invert()
 export function elevation(x,z) {
   let y=relief(x,z)
   const run=z-portal.z
-  if(Math.abs(x-portal.x)<5 && run>-5 && run<portal.run+4){
-    const edge=Math.max(Math.abs(x-portal.x)-2,-run-1,run-portal.run-1)
-    y=mix(pathY(z),y,smooth(0,3,edge))
+  if(Math.abs(x-portal.x)<16 && run>-9 && run<portal.run+7){
+    const width=2.15+1.22*(1-smooth(1,5,run))
+    const edge=Math.max(Math.abs(x-pathX(z))-width,-run-1.15,run-portal.run-1)
+    y=mix(pathY(z),y,smooth(0,5.55,edge))
   }
   for(const h of cabins){
     if(Math.abs(h[0]-x)>9 || Math.abs(h[1]-z)>9)continue
@@ -166,9 +167,7 @@ export function cabinAt(x,z){
   return -1
 }
 export function floorHeight(x,z){
-  const run=z-portal.z
-  if(run>-.26 && run<portal.run+.45 && Math.abs(x-portal.x)<portal.width/2)
-    return pathY(z)+.075
+  if(onTrail(x,z))return pathY(z)+.075
   if(onDock(x,z))return dock.y
   const step=shopStep(x,z)
   if(step!==undefined)return step

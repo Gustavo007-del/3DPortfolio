@@ -1,4 +1,4 @@
-import {portal,ridge} from './site.js'
+import {portal,ridge,pathX} from './site.js'
 import { cabins, clamp, height, lake, mix, noise, random, smooth } from './world.js'
 import {launch,landing} from './zipline-path.js'
 import {dock} from './dock.js'
@@ -400,7 +400,10 @@ export function createMap({root,trees, getPlayers, getBoat, onFace, onOpen}) {
     ctx.lineWidth=2
     ctx.beginPath()
     ctx.moveTo(sx(ridge.x),sz(ridge.z))
-    ctx.lineTo(sx(portal.x),sz(portal.z))
+    for(let i=1;i<=64;i++){
+      const z=ridge.z-portal.run*i/64
+      ctx.lineTo(sx(pathX(z)),sz(z))
+    }
     ctx.stroke()
     ctx.translate(sx(portal.x),sz(portal.z))
     ctx.beginPath()

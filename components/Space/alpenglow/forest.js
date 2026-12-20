@@ -135,7 +135,7 @@ export async function woods(scene,uniforms,trees) {
         vec3 c=tex.rgb*(.52+v*.55)*mix(.62,1.13,thicket);
         c*=mix(vec3(.54,.64,.72),vec3(1.07,1.025,.98),smoothstep(.08,.83,st.y));
         c*=mix(vec3(.74,.95,1.21),vec3(1.23,1.,.79),v);
-        gl_FragColor=vec4(air(c,wp),1.);
+        gl_FragColor=vec4(air(c,wp)*mix(vec3(1.),vec3(.59,.39,.5),dusk),1.);
       }`,{side:THREE.DoubleSide})
     tree.frustumCulled=false
     tree.renderOrder=1

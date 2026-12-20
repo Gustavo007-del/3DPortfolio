@@ -1,4 +1,4 @@
-import {portalBarrier,ridge,portal} from './site.js'
+import {portalBarrier,ridge,portal,pathX,trailHeading} from './site.js'
 import * as THREE from 'three'
 import {height, floorHeight, cabinAt, cabins, insideCabin, clamp, mix, collisions} from './world.js'
 import {heading} from './zipline-path.js'
@@ -79,9 +79,9 @@ export function play(camera,rabbit,trees,onQuality,root,signal) {
     hero.rotation.y=heading
     vel.set(0,0)
     if(!resetView)return
-    yaw=0
-    pitch=.155
-    zoom=actual=4.35
+    yaw=camera.aspect<1 ? -.135 : 0
+    pitch=camera.aspect<1 ? (innerHeight<760 ? -.008 : .025) : .092
+    zoom=actual=4.6
     $('zoom').value=zoom
     root.host.classList.remove('hide')
     hints.classList.remove('dim')
@@ -163,10 +163,11 @@ export function play(camera,rabbit,trees,onQuality,root,signal) {
   listen(window,'blur',stop)
   listen(document,'visibilitychange',()=>{if(document.hidden)stop()})
   for(const b of root.querySelectorAll('button'))b.addEventListener('click',()=>b.blur())
-  let drag=null
+  let drag=null,tracking=false
   el.onpointerdown=e=>{
     if(drag || e.button!==0)return
     controls.following=false
+    tracking=false
     el.setPointerCapture(e.pointerId)
     drag=e
   }
@@ -185,6 +186,7 @@ export function play(camera,rabbit,trees,onQuality,root,signal) {
   const joy=$('joystick'), held=new Set()
   function stop(){
     controls.following=false
+    tracking=false
     keys.clear()
     if(drag && el.hasPointerCapture(drag.pointerId))el.releasePointerCapture(drag.pointerId)
     drag=null
@@ -211,16 +213,28 @@ export function play(camera,rabbit,trees,onQuality,root,signal) {
   }
   function walk(dt,time) {
     axes()
-    if(input.lengthSq())controls.following=false
-    if(controls.following){
+    // Holding forward at the trailhead follows the bends. Turning the camera
+    // or steering sideways immediately gives the player full control again.
+    const forward=input.y<-.12 && Math.abs(input.x)<-.24*input.y
+    const atStart=Math.hypot(hero.position.x-ridge.x,hero.position.z-ridge.z)<.45
+    const running=down('ShiftLeft','ShiftRight')||stick.length()>.88
+    if(input.lengthSq()){
+      tracking=forward && !drag && (tracking || (atStart && Math.cos(yaw)>.97))
+      controls.following=false
+    }
+    if(controls.following || (tracking && forward)){
       const p=hero.position
-      const targetYaw=Math.atan2(p.x-portal.x,Math.max(.12,p.z-portal.z))
-      yaw+=Math.atan2(Math.sin(targetYaw-yaw),Math.cos(targetYaw-yaw))*(1-Math.exp(-dt*9))
-      pitch=mix(pitch,.155,1-Math.exp(-dt*6))
-      input.set(Math.sin(yaw-targetYaw),-Math.cos(yaw-targetYaw))
+      // Steer just ahead of the paws. The slower camera looks around each
+      // curve towards the arch, without swinging through the full turn.
+      const targetYaw=trailHeading(p.x,p.z,running)
+      const framing=Math.atan2(p.x-portal.x,Math.max(4,p.z-portal.z))
+      const look=mix(framing,Math.atan2(p.x-pathX(p.z-5),5),camera.aspect<1?.15:.34)
+      yaw+=Math.atan2(Math.sin(look-yaw),Math.cos(look-yaw))*(1-Math.exp(-dt*3.8))
+      pitch=mix(pitch,.06,1-Math.exp(-dt*4))
+      const pressure=tracking ? -input.y : 1
+      input.set(Math.sin(yaw-targetYaw),-Math.cos(yaw-targetYaw)).multiplyScalar(pressure)
     }
     if(controls.rooted)input.set(0,0)
-    const running=down('ShiftLeft','ShiftRight')||stick.length()>.88
     input.multiplyScalar(running?9:4.1)
     const c=Math.cos(yaw),s=Math.sin(yaw)
     input.set(c*input.x+s*input.y,-s*input.x+c*input.y)
@@ -291,7 +305,7 @@ export function play(camera,rabbit,trees,onQuality,root,signal) {
       const x=p.x+dx*i,z=p.z+dz*i
       // When orbiting just outside the arch keep the preview behind the rabbit.
       if(Math.abs(x-portal.x)<portal.radius && Math.abs(p.z-portal.z)>.3 &&
-          (z-portal.z)*(p.z-portal.z)<0 && ground+i*Math.sin(tilt)<portal.y+2.7){
+          (z-portal.z)*(p.z-portal.z)<0 && ground+i*Math.sin(tilt)<portal.y+portal.spring){
         reach=Math.max(.32,i-.17)
         break
       }

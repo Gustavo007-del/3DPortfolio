@@ -72,7 +72,7 @@ export function lake(scene,uniforms,meadow,renderer,parent) {
       float rim=(1.-smoothstep(.03,.195,depth))*(.38+surface.y*.44);
       col=mix(col,vec3(.8,.845,.762),rim);
       col=mix(col,vec3(.87,.96,.93),foam);
-      gl_FragColor=vec4(col,1.);
+      gl_FragColor=vec4(mix(col,col*vec3(.69,.46,.51)+vec3(.055,.017,.04),dusk),1.);
     }`)
   scene.add(water)
   const look=new THREE.Vector3()

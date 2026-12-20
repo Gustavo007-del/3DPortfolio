@@ -531,6 +531,7 @@ dialog{margin:auto}
   #ridge-intro p{display:none}
 }
 @media(max-height:520px) and (min-aspect-ratio:1/1){#instructions{display:none}}
+@media(max-height:900px) and (max-aspect-ratio:1/1){#ridge-intro p{display:none}}
 @media(max-height:650px) and (max-aspect-ratio:1/1){.opening #portal-label{visibility:hidden}}
 @media(max-height:540px) and (max-aspect-ratio:1/1){#ridge-intro{display:none}}
 </style><div id="app"><div id="view"></div><div id="veil"></div>
