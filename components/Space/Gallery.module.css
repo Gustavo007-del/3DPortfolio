@@ -147,3 +147,4 @@
 @media(min-width:901px) {
   .gallery:has([data-stop=courtyard]) .grain {background:linear-gradient(90deg,#13191199,transparent 46%)}
 }
+.destinations{display:flex;gap:18px;align-items:center}.destinations button{background:none;cursor:pointer}.entryLoader button{color:inherit;text-decoration:underline}

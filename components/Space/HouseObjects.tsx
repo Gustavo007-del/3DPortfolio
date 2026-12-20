@@ -1,3 +1,5 @@
+import { houseMatrix } from "./alpenglow/world";
+import { site } from "./alpenglow/site";
 import { Html, RoundedBox, useTexture } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -38,7 +40,7 @@ export function ActionLabel({position, children, enabled = true}: {position: XYZ
   useFrame(({camera})=>{
     if (!anchor.current) return;
     anchor.current.getWorldPosition(point);
-    const distance = point.distanceTo(camera.position);
+    const distance = point.distanceTo(camera.position)/site.scale;
     point.project(camera);
     const visible = distance < 11 && Math.abs(point.x)<.96 && Math.abs(point.y)<.94 && Math.abs(point.z)<1;
     let entries=portraitLabels.get(camera);
@@ -177,8 +179,9 @@ function ProjectedFilm() {
 function Projector({active,toggle,enabled,reduced}: {active:boolean;toggle:()=>void;enabled:boolean;reduced:boolean}) {
   const reels=useRef<THREE.Group>(null);
   useFrame((_,dt)=>{if(active && !reduced)reels.current?.children.forEach(r=>r.rotation.z-=dt*2.4);});
+  const projector=useMemo(()=>new THREE.Vector3(4,0,-17.65).applyMatrix4(houseMatrix),[]);
   useFrame(({camera})=>{
-    if(active && Math.hypot(camera.position.x-4,camera.position.z+17.65)>11) toggle();
+    if(active && camera.position.distanceTo(projector)>11*site.scale) toggle();
   });
   return <group position={interactiveStands.projector}>
     <group onClick={e=>{if(enabled && e.delta<5){e.stopPropagation();toggle();}}}><Stand/>

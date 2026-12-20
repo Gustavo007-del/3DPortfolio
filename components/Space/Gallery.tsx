@@ -3,7 +3,9 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Canvas, ThreeEvent, useFrame, useThree } from "@react-three/fiber";
-import { Environment } from "@react-three/drei";
+import { start } from "./alpenglow/main";
+import { houseMatrix } from "./alpenglow/world";
+import { site } from "./alpenglow/site";
 import * as THREE from "three";
 import { projects, type Project } from "@/lib/portfolioData";
 import styles from "./Gallery.module.css";
@@ -17,15 +19,14 @@ import DecorativePhotos from "./DecorativePhotos";
 import { makeTourRail } from "./tourMotion";
 import { houseCameraPath, cameraEase } from "./cameraPath";
 import displayMounts from "@/public/models/house-gallery/mounts.json";
-import { preloadTerrace } from "./TerraceLandscape";
 import { adjacentExhibit, entranceCards, exhibitNumber, tour, type TourStop } from "./galleryTour";
 import { roomFor, safeHousePosition } from "./houseLayout";
 
 const WORK = projects;
-const START = new THREE.Vector3(4.8, 1.85, -40.4);
-const INTRO = new THREE.Vector3(5.1, 1.82, -41.15);
-const GARDEN_LOOK = new THREE.Vector3(6.05, 1.43, -51.9);
-const qualityQuery = "(max-width: 700px), (prefers-reduced-motion: reduce)";
+const START = new THREE.Vector3(-5, 4.1, -59);
+const INTRO = new THREE.Vector3(-4, 4, -58);
+const DOOR_LOOK = new THREE.Vector3(8, 2.45, -37.7);
+
 const sand = "#bca987";
 type Pose = { position: THREE.Vector3; target: THREE.Vector3 };
 type Mode = "intro" | "explore" | "focus";
@@ -58,7 +59,7 @@ function focusPose(index: number, aspect = 1.7): Pose {
 
 function stopPose(stop: TourStop, aspect: number): Pose {
   switch (stop.kind) {
-    case "courtyard": return {position: INTRO, target: GARDEN_LOOK};
+    case "courtyard": return {position: INTRO, target: DOOR_LOOK};
     case "entry": return {position: new THREE.Vector3(5,2.35,-34.3), target: new THREE.Vector3(1,2.45,-28.6)};
     case "hall": return {position: new THREE.Vector3(18.2,2.65,4), target: new THREE.Vector3(20.5,2.4,16)};
     case "contact": return {position: new THREE.Vector3(2.6,2.65,3.1), target: new THREE.Vector3(-1,3.55,13.8)};
@@ -112,28 +113,6 @@ function useReducedMotion() {
     return () => query.removeEventListener("change", update);
   }, []);
   return reduced;
-}
-
-function ExhibitionArchitecture({ quality, evening, reduced }: { quality: boolean; evening:boolean; reduced:boolean }) {
-  const sun = useRef<THREE.DirectionalLight>(null);
-  const fill = useRef<THREE.AmbientLight>(null);
-  const sky = useRef<THREE.HemisphereLight>(null);
-  const daylight = useMemo(()=>new THREE.Color("#fff1db"),[]);
-  const tungsten = useMemo(()=>new THREE.Color("#ffb77a"),[]);
-  const blend = useRef(0);
-  const priorGeometryCount = useRef(-1);
-  useFrame(({gl},dt) => {
-    blend.current = reduced ? +evening : THREE.MathUtils.damp(blend.current,+evening,5,dt);
-    if (sun.current) {sun.current.intensity=2.3-1.55*blend.current;sun.current.color.lerpColors(daylight,tungsten,blend.current);}
-    if(fill.current) fill.current.intensity=.85-.59*blend.current;
-    if(sky.current) sky.current.intensity=1.5-1.15*blend.current;
-    const count = gl.info.memory.geometries;
-    if (sun.current && count !== priorGeometryCount.current) {
-      sun.current.shadow.needsUpdate = true;
-      priorGeometryCount.current = count;
-    }
-  });
-  return <><color attach="background" args={["#d7d0c4"]} /><ambientLight ref={fill} intensity={.85} color="#fff7ed" /><hemisphereLight ref={sky} args={["#e7f1ff", "#b29b83", 1.5]} /><Environment files="/hdr/qwantani_dusk_2_1k.hdr" environmentIntensity={0.65} /><directionalLight name="Gallery sunlight" ref={sun} position={[8, 12, 9]} intensity={2.3} color="#fff1db" castShadow={quality} shadow-autoUpdate={false} shadow-mapSize={[1024,1024]} shadow-camera-left={-10} shadow-camera-right={36} shadow-camera-top={20} shadow-camera-bottom={-42} shadow-bias={-0.001} /></>;
 }
 
 function makePoster(project: Project, index: number) {
@@ -242,6 +221,7 @@ function Display({ evening, project, index, wallPlayback, active, hovered, onHov
   const lastPaint = useRef(0);
   const lastMediaCheck = useRef(0);
   const projected = useMemo(() => new THREE.Vector3(), []);
+  const worldCenter = useMemo(()=>new THREE.Vector3(...displayMounts[index].position as [number,number,number]).applyMatrix4(houseMatrix),[index]);
   const loadRequested = useRef(false);
   const [burst, setBurst] = useState(0);
   useEffect(() => {
@@ -255,11 +235,11 @@ function Display({ evening, project, index, wallPlayback, active, hovered, onHov
   }, [project]);
   useFrame(({ clock, camera }) => {
     const now = clock.elapsedTime * 1000;
-    const nearby = Math.hypot(camera.position.x - x, camera.position.z - z) < 10;
+    const nearby = worldCenter.distanceTo(camera.position) < 10*site.scale;
     const video = videoRef.current;
     if (video && now - lastMediaCheck.current > 200) {
       lastMediaCheck.current = now;
-      projected.set(x, displayMounts[index].position[1], z).project(camera);
+      projected.copy(worldCenter).project(camera);
       const visible = nearby && Math.abs(projected.x) < 1 && Math.abs(projected.y) < 1 && Math.abs(projected.z) < 1;
       const play = wallPlayback && visible && !reduced && !document.hidden;
       if (play && !loadRequested.current) { video.preload = "auto"; video.load(); loadRequested.current = true; }
@@ -324,13 +304,21 @@ function FloorPoint({ index, onClick }: { index: number; onClick: (index: number
 }
 
 function GalleryCamera({ progress, mode, selected, explorePose, reduced, introDone, onIntroDone, mobileMove }: { progress: React.RefObject<number>; mode: Mode; selected: number | null; explorePose: React.MutableRefObject<Pose>; reduced: boolean; introDone: boolean; onIntroDone: () => void; mobileMove: React.MutableRefObject<{ forward: number; side: number }> }) {
-  const { camera, gl, size } = useThree();
+  const { camera: worldCamera, gl, size } = useThree();
+  // Keep the original rail, drag and furniture collision math in house metres.
+  const camera = useMemo(() => new THREE.PerspectiveCamera(), []);
+  const rotation = useMemo(() => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),site.yaw),[]);
+  useFrame(()=>{
+    worldCamera.position.copy(camera.position).applyMatrix4(houseMatrix);
+    worldCamera.quaternion.copy(rotation).multiply(camera.quaternion);
+    worldCamera.updateMatrixWorld();
+  },-2);
   const aspect = size.width / size.height;
-  const desired = useRef<Pose>({ position: START.clone(), target: GARDEN_LOOK.clone() });
+  const desired = useRef<Pose>({ position: START.clone(), target: DOOR_LOOK.clone() });
   const direction = useRef(new THREE.Vector3(0, 0, -1));
   const keys = useRef(new Set<string>());
   const drag = useRef<{ x: number; y: number } | null>(null);
-  const target = useRef(GARDEN_LOOK.clone());
+  const target = useRef(DOOR_LOOK.clone());
   const introElapsed = useRef(0);
   const lastScroll = useRef(-1);
   const previousMode = useRef<Mode>("intro");
@@ -340,13 +328,13 @@ function GalleryCamera({ progress, mode, selected, explorePose, reduced, introDo
   const stops = useMemo(() => tour.map(stop => stopPose(stop,aspect)),[aspect]);
   const rails = useMemo(() => stops.slice(1).map((stop,i) =>
     makeTourRail(houseCameraPath(stops[i].position,stop.position),stops[i],stop,i===0)),[stops]);
-  const displayed = useRef(0);
+  const displayed = useRef(progress.current);
   const manual = useRef(false);
   const returnOffset = useMemo(() => new THREE.Vector3(),[]);
   const returnRotation = useMemo(() => new THREE.Quaternion(),[]);
   const neutral = useMemo(() => new THREE.Quaternion(),[]);
   const release = useRef(1);
-  useEffect(() => { camera.position.copy(START); camera.lookAt(GARDEN_LOOK); }, [camera]);
+  useEffect(() => { camera.position.copy(START); camera.lookAt(DOOR_LOOK); }, [camera]);
   useEffect(() => {
     const down = (event: KeyboardEvent) => { if (document.querySelector("dialog[open]") || (event.target as HTMLElement)?.closest("button,a,input,textarea,select,dialog")) return; keys.current.add(event.key.toLowerCase()); if (["arrowup", "arrowdown", "arrowleft", "arrowright"].includes(event.key.toLowerCase())) event.preventDefault(); };
     const up = (event: KeyboardEvent) => keys.current.delete(event.key.toLowerCase());
@@ -388,7 +376,7 @@ function GalleryCamera({ progress, mode, selected, explorePose, reduced, introDo
     if (mode === "intro" && !introDone) {
       introElapsed.current += dt;
       const t = reduced ? 1 : THREE.MathUtils.smoothstep(introElapsed.current / 2.8, 0, 1);
-      desired.current.position.lerpVectors(START, INTRO, t); desired.current.target.copy(GARDEN_LOOK);
+      desired.current.position.lerpVectors(START, INTRO, t); desired.current.target.copy(DOOR_LOOK);
       if (t >= 1 || progress.current > .001) onIntroDone();
     }
     if (mode === "explore") {
@@ -463,7 +451,7 @@ function GalleryCamera({ progress, mode, selected, explorePose, reduced, introDo
     lookMatrix.lookAt(camera.position, target.current, camera.up);
     lookRotation.setFromRotationMatrix(lookMatrix);
     camera.quaternion.slerp(lookRotation, reduced ? 1 : 1 - Math.exp(-dt * 7));
-  });
+  },-3);
   return null;
 }
 
@@ -475,43 +463,78 @@ function OpeningFrame({ onReady }: { onReady: () => void }) {
   return null;
 }
 
-function Scene({ progress, ready, onReady, mode, selected, hovered, setHovered, select, explorePose, reduced, introDone, onIntroDone, mobileMove, quality }: { progress: React.RefObject<number>; ready: boolean; onReady: () => void; mode: Mode; selected: number | null; hovered: number | null; setHovered: (value: number | null) => void; select: (value: number) => void; explorePose: React.MutableRefObject<Pose>; reduced: boolean; introDone: boolean; onIntroDone: () => void; mobileMove: React.MutableRefObject<{ forward: number; side: number }>; quality: boolean }) {
+function Scene({ valley, host, enter, failed, progress, ready, onReady, mode, selected, hovered, setHovered, select, explorePose, reduced, introDone, onIntroDone, mobileMove }: { valley:boolean; host:React.RefObject<HTMLDivElement | null>; enter:(atDoor:boolean)=>void; failed:()=>void; progress: React.RefObject<number>; ready: boolean; onReady: () => void; mode: Mode; selected: number | null; hovered: number | null; setHovered: (value: number | null) => void; select: (value: number) => void; explorePose: React.MutableRefObject<Pose>; reduced: boolean; introDone: boolean; onIntroDone: () => void; mobileMove: React.MutableRefObject<{ forward: number; side: number }> }) {
+  const {scene,gl,camera,setDpr}=useThree();
+  const alpine=useRef<Awaited<ReturnType<typeof start>>>(null);
   const [outsideReady,setOutsideReady] = useState(false);
+  const [evening,setEvening]=useState(false);
+  const blend=useRef(0);
+  useEffect(()=>{
+    const controller=new AbortController();
+    const {signal}=controller;
+    // Wait for the host ref and skip React's development-only discarded mount.
+    const frame=requestAnimationFrame(()=>{
+      start({parent:scene,renderer:gl,camera,host:host.current,setDpr,enter,signal})
+        .then(runtime=>{if(!signal.aborted)alpine.current=runtime;})
+        .catch(error=>{if(!signal.aborted){console.error(error);failed();}});
+    });
+    return ()=>{cancelAnimationFrame(frame);controller.abort();alpine.current=null;};
+  },[scene,gl,camera,setDpr,host,enter,failed]);
+  const drawn=useRef(0);
+  useFrame((_,dt)=>{
+    if(!alpine.current)return;
+    blend.current=reduced?+evening:THREE.MathUtils.damp(blend.current,+evening,5,dt);
+    alpine.current.draw(dt,valley,blend.current);
+    if(++drawn.current===2)setOutsideReady(true);
+  },-1);
   const [insideReady,setInsideReady] = useState(false);
   useEffect(() => { if (outsideReady && insideReady) onReady(); },[outsideReady,insideReady,onReady]);
-  const [evening,setEvening]=useState(false);
+
   const [projecting,setProjecting]=useState(false);
-  useEffect(()=>{if(mode!=="explore")setProjecting(false);},[mode]);
+  useEffect(()=>{if(valley || mode!=="explore")setProjecting(false);},[mode,valley]);
 
   return <>
-    <ExhibitionArchitecture quality={quality} evening={evening} reduced={reduced} />
-    <Suspense fallback={null}><HouseObjects enabled={ready && mode==="explore"} reduced={reduced} evening={evening} setEvening={setEvening} projecting={projecting} setProjecting={setProjecting}/></Suspense>
-    <GardenHall quality={quality} />
-    <Suspense fallback={null}><GardenTerrace enabled={mode==="explore"} reduced={reduced} evening={evening} compact={!quality}>{!outsideReady && <OpeningFrame onReady={()=>setOutsideReady(true)}/>}</GardenTerrace></Suspense>
-    <Suspense fallback={null}><GalleryArchitecture /><DecorativePhotos /><Cabinetry select={select} reduced={reduced} enabled={mode === "explore"}/>{!insideReady && <OpeningFrame onReady={()=>setInsideReady(true)}/>}</Suspense>
-    {WORK.map((project, index) => <Display evening={evening} wallPlayback={mode !== "focus" && !(projecting && project.slug==="movie-booking-system")} key={project.slug} project={project} index={index} active={selected === index} hovered={hovered === index} onHover={setHovered} onSelect={select} reduced={reduced} />)}
+    <group name="Portfolio house" matrix={houseMatrix} matrixAutoUpdate={false}>
+    {!valley && <ambientLight intensity={evening ? .14 : .47} color="#fff7ed"/>}
+    <Suspense fallback={null}><HouseObjects enabled={ready && !valley && mode==="explore"} reduced={reduced} evening={evening} setEvening={setEvening} projecting={projecting} setProjecting={setProjecting}/></Suspense>
+    <GardenHall />
+    <Suspense fallback={null}><GardenTerrace enabled={!valley && mode==="explore"} reduced={reduced}/></Suspense>
+    <Suspense fallback={null}><GalleryArchitecture inside={!valley} /><DecorativePhotos /><Cabinetry select={select} reduced={reduced} enabled={!valley && mode === "explore"}/>{!insideReady && <OpeningFrame onReady={()=>setInsideReady(true)}/>}</Suspense>
+    {WORK.map((project, index) => <Display evening={evening} wallPlayback={!valley && mode !== "focus" && !(projecting && project.slug==="movie-booking-system")} key={project.slug} project={project} index={index} active={selected === index} hovered={hovered === index} onHover={setHovered} onSelect={select} reduced={reduced} />)}
     {WORK.map((project, index) => <FloorPoint key={project.slug} index={index} onClick={select} />)}
-    {ready && <GalleryCamera progress={progress} mode={mode} selected={selected} explorePose={explorePose} reduced={reduced} introDone={introDone} onIntroDone={onIntroDone} mobileMove={mobileMove} />}
+    </group>
+    {ready && !valley && <GalleryCamera progress={progress} mode={mode} selected={selected} explorePose={explorePose} reduced={reduced} introDone={introDone} onIntroDone={onIntroDone} mobileMove={mobileMove} />}
   </>;
 }
 
 export default function Gallery() {
+  const host=useRef<HTMLDivElement>(null);
+  const [valley,setValley]=useState(true);
+  const [failed,setFailed]=useState(false);
+  const fail=useCallback(()=>setFailed(true),[]);
+  const enter=useCallback((atDoor:boolean)=>{
+    window.scrollTo({top:0,behavior:"instant"});
+    setValley(false);
+    if(atDoor) document.querySelector("[data-stop=entry]")?.scrollIntoView({behavior:"instant"});
+    setMode("explore");
+    setIntroDone(true);
+  },[]);
   const [ready, setReady] = useState(false);
   const reveal = useCallback(() => setReady(true), []);
   useEffect(() => {
-    if (ready) return;
+    if (ready && !valley) return;
     const previous = document.documentElement.style.overflow;
     document.documentElement.style.overflow = "hidden";
     return () => { document.documentElement.style.overflow = previous; };
-  }, [ready]);
+  }, [ready,valley]);
   const reduced = useReducedMotion();
   const [mode, setMode] = useState<Mode>("intro");
   const [introDone, setIntroDone] = useState(false);
   const [selected, setSelected] = useState<number | null>(null);
   const [hovered, setHovered] = useState<number | null>(null);
-  const [quality, setQuality] = useState<boolean | null>(null);
+
   const {track,position,chapter} = useTourPosition();
-  const explorePose = useRef<Pose>({ position: INTRO.clone(), target: GARDEN_LOOK.clone() });
+  const explorePose = useRef<Pose>({ position: INTRO.clone(), target: DOOR_LOOK.clone() });
   const mobileMove = useRef({ forward: 0, side: 0 });
   const opener = useRef<HTMLElement | null>(null);
   const select = useCallback((index: number) => {
@@ -521,9 +544,9 @@ export default function Gallery() {
     setMode("focus");
   }, [selected]);
   const back = useCallback(() => { setSelected(null); setMode("explore"); requestAnimationFrame(() => opener.current?.focus({ preventScroll: true })); }, []);
-  const skip = useCallback(() => { setIntroDone(true); explorePose.current = { position: INTRO.clone(), target: GARDEN_LOOK.clone() }; setMode("explore"); }, []);
+  const skip = useCallback(() => { setIntroDone(true); explorePose.current = { position: INTRO.clone(), target: DOOR_LOOK.clone() }; setMode("explore"); }, []);
   useEffect(() => { if (introDone && mode === "intro") setMode("explore"); }, [introDone, mode]);
-  useEffect(() => { const query = window.matchMedia(qualityQuery); const update = () => { preloadTerrace(query.matches); setQuality(!query.matches); }; update(); query.addEventListener("change", update); return () => query.removeEventListener("change", update); }, []);
+
 
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
@@ -550,15 +573,16 @@ export default function Gallery() {
   }
   const current = selected === null ? null : WORK[selected];
   return <main className={styles.gallery}>
-    <Canvas className={styles.canvas} dpr={quality ? [1, 1.5] : [1, 1.1]} shadows={quality} camera={{ position: START.toArray(), fov: 62, near: 0.1, far: 90 }} onCreated={({ gl }) => { gl.outputColorSpace = THREE.SRGBColorSpace; gl.shadowMap.type = THREE.PCFSoftShadowMap; }} gl={{ powerPreference: "high-performance", antialias: quality, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.18 }}>
-      {quality !== null && <Scene progress={position} ready={ready} onReady={reveal} mode={mode} selected={selected} hovered={hovered} setHovered={setHovered} select={select} explorePose={explorePose} reduced={reduced} introDone={introDone} onIntroDone={() => setIntroDone(true)} mobileMove={mobileMove} quality={quality} />}
+    <div ref={host} hidden={!ready || !valley} aria-label="Alpine valley" />
+    <Canvas className={styles.canvas} flat shadows="soft" camera={{ position:[0,22,5], fov:46, near:.052, far:3000 }} gl={{ powerPreference:"high-performance",antialias:true,alpha:false }}>
+      <Scene valley={valley} host={host} enter={enter} failed={fail} progress={position} ready={ready} onReady={reveal} mode={mode} selected={selected} hovered={hovered} setHovered={setHovered} select={select} explorePose={explorePose} reduced={reduced} introDone={introDone} onIntroDone={() => setIntroDone(true)} mobileMove={mobileMove} />
     </Canvas>
-    {!ready && <div className={styles.entryLoader} role="status"><span>The Creative House</span><strong>Preparing the gallery</strong><i aria-hidden="true" /><Link href="/projects">All projects ↗</Link></div>}
-    <div className={styles.grain} aria-hidden="true" />
-    <div ref={track} inert={!ready || mode==="focus"} className={styles.storyTrack} aria-label="The story behind the work" style={{ visibility: !ready || mode === "focus" ? "hidden" : "visible" }}>
+    {!ready && <div className={styles.entryLoader} role="status"><span>The Creative House</span><strong>{failed?"The valley could not load":"Preparing the valley and gallery"}</strong>{failed?<button onClick={()=>location.reload()}>Retry</button>:<i aria-hidden="true" />}<Link href="/projects">All projects ↗</Link></div>}
+    <div hidden={valley} className={styles.grain} aria-hidden="true" />
+    <div ref={track} inert={valley || !ready || mode==="focus"} className={styles.storyTrack} aria-label="The story behind the work" style={{ visibility: valley || !ready || mode === "focus" ? "hidden" : "visible" }}>
       {tour.map((stop,chapterIndex) => {
         const number = String(chapterIndex+1).padStart(2,"0");
-        if (stop.kind === "courtyard") return <section key={stop.kind} data-stop={stop.kind} className={styles.storyChapter}><div><span className={styles.kicker}>{number} / ASA SHIJIL · THE COURTYARD</span><h1>Projects<br /><em>I’ve built.</em></h1><p>I’m Asa Shijil. I build software for field teams, machine learning workflows, and interactive worlds.</p><div className={styles.featured}>{entranceCards.map(card => (
+        if (stop.kind === "courtyard") return <section key={stop.kind} data-stop={stop.kind} className={styles.storyChapter}><div><span className={styles.kicker}>{number} / ASA SHIJIL · ALPENGLOW</span><h1>Projects<br /><em>I’ve built.</em></h1><p>I’m Asa Shijil. I build software for field teams, machine learning workflows, and interactive worlds.</p><div className={styles.featured}>{entranceCards.map(card => (
         <Link key={card.slug} href={card.href} target={card.href.startsWith("https:") ? "_blank" : undefined} rel="noopener noreferrer">
           <span className={styles.preview}><img src={card.image} className={card.logo ? styles.projectLogo : undefined} alt="" /></span>
           <strong>{card.title}</strong><small>{card.caption} ↗</small>
@@ -569,12 +593,12 @@ export default function Gallery() {
           return <section key={project.slug} data-stop="project" data-project-index={index} className={`${styles.storyChapter} ${styles.wallChapter}`}><div><span className={styles.kicker}>{number} / {roomFor(index).name}</span><h2>{project.title}</h2><p>{project.outcome}</p><span className={styles.storyTags}>{project.tags.slice(0,3).join(" / ")}</span><button aria-label={`Open project: ${project.title}`} onClick={()=>select(index)}>Open project ↗</button></div><span className={styles.chapterNumber}>{number}</span></section>;
         }
         if (stop.kind === "entry") return <section key={stop.kind} data-stop={stop.kind} className={styles.storyChapter}><div><span className={styles.kicker}>{number} / THE GARDEN ROOM</span><h2>Inside the house.</h2><p>The first display is Kandakalankavu, a website for a Kerala temple. Select its display to see the work up close.</p></div></section>;
-        if (stop.kind === "hall") return <section key={stop.kind} data-stop={stop.kind} className={styles.storyChapter}><div><span className={styles.kicker}>{number} / THE GLASS GARDEN HALL</span><h2>A garden interlude.</h2><p>Beyond the glass is a quiet stretch of garden. The tour turns back into the studio for Movie Wishlist.</p></div></section>;
+        if (stop.kind === "hall") return <section key={stop.kind} data-stop={stop.kind} className={styles.storyChapter}><div><span className={styles.kicker}>{number} / THE GLASS GARDEN HALL</span><h2>A view of the Alps.</h2><p>Take a moment by the glass before heading back to the studio for Movie Wishlist.</p></div></section>;
         return <section key={stop.kind} data-stop={stop.kind} className={styles.storyChapter}><div><span className={styles.kicker}>{number} / THE LIVING ROOM</span><h2>Your idea.<br /><em>Our next chapter.</em></h2><p>Have a product in mind, a problem to solve, or something worth building? Let’s talk.</p><a href="mailto:shijilkt27@gmail.com">Start a conversation ↗</a><a className={styles.contactPhone} href="tel:+919061444017">+91 90614 44017</a></div></section>;
       })}
     </div>
-    {ready && <>
-    <header className={styles.topbar}><Link className={styles.brand} href="/Nwisland">SHIJIL<span>.DEV</span></Link><span className={styles.index}>{stop.kind==="project" ? roomFor(stop.id).name : ({courtyard:"The courtyard",entry:"The garden room",hall:"The glass garden hall",contact:"The living room"})[stop.kind]} · {String(chapter+1).padStart(2,"0")} / {tour.length}</span><Link className={styles.exit} href="/Nwisland">Island ↗</Link></header>
+    {ready && !valley && <>
+    <header className={styles.topbar}><Link className={styles.brand} href="/Nwisland">SHIJIL<span>.DEV</span></Link><span className={styles.index}>{stop.kind==="project" ? roomFor(stop.id).name : ({courtyard:"The project house",entry:"The garden room",hall:"The glass garden hall",contact:"The living room"})[stop.kind]} · {String(chapter+1).padStart(2,"0")} / {tour.length}</span><div className={styles.destinations}><button className={styles.exit} onClick={()=>{setSelected(null);setMode("explore");setValley(true);window.scrollTo({top:0,behavior:"instant"});}}>Valley ↗</button><Link className={styles.exit} href="/Nwisland">Island ↗</Link></div></header>
     {mode === "intro" && <section className={styles.welcome} aria-label="Gallery introduction"><span className={styles.kicker}>WELCOME TO THE EXHIBITION</span><h1>Ideas made<br /><em>tangible.</em></h1><p>Explore projects I’ve built. Scroll through the house, then select a wall display to open its project.</p><button onClick={skip}>Guided tour <span>↗</span></button><Link className={styles.skip} href="/projects">Browse projects ↗</Link></section>}
     {mode === "explore" && <>
       <div className={styles.exploreInfo}><span className={styles.kicker}>SELECTED WORK · {String(WORK.length).padStart(2, "0")} EXHIBITS</span><h1>Explore the work.</h1><p>Choose a display or use the project guide.</p></div>

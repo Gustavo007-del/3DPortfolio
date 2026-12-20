@@ -1,9 +1,8 @@
-import { Suspense, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useTexture } from "@react-three/drei";
 import * as THREE from "three";
-import CourtyardProjects from "./CourtyardProjects";
-import TerraceLandscape from "./TerraceLandscape";
+import { toHouse } from "./alpenglow/world";
 import { ActionLabel } from "./HouseObjects";
 
 export const terraceDoor = { x: 5, z: -37.7, width: 2.1, height: 3.45 };
@@ -12,19 +11,22 @@ function Beam({at, size, color}: {at:[number,number,number]; size:[number,number
   return <mesh position={at} receiveShadow><boxGeometry args={size}/><meshStandardMaterial color={color} roughness={.76}/></mesh>;
 }
 
-export default function GardenTerrace({enabled,reduced,evening,compact,children}:{enabled:boolean; reduced:boolean; evening:boolean; compact:boolean; children?:React.ReactNode}) {
+export default function GardenTerrace({enabled,reduced}:{enabled:boolean; reduced:boolean}) {
   const oak = useTexture("/textures/house/wood_table_001/diff.jpg");
   useEffect(() => { oak.colorSpace = THREE.SRGBColorSpace; }, [oak]);
 
-  const landscape = useRef<THREE.Group>(null);
+  const local = useRef(new THREE.Vector3());
   const hinge=useRef<THREE.Group>(null);
   const [manual,setManual]=useState(false);
+  const [inside,setInside]=useState(false);
+  const lastInside=useRef(false);
 
   useFrame(({camera},dt)=>{
 
-    if (landscape.current) landscape.current.visible = camera.position.z < -27;
+    const p=local.current.copy(camera.position).applyMatrix4(toHouse);
     if(!hinge.current)return;
-    const dx=camera.position.x-terraceDoor.x,dz=camera.position.z-terraceDoor.z;
+    const dx=p.x-terraceDoor.x,dz=p.z-terraceDoor.z;
+    if ((dz>0)!==lastInside.current) { lastInside.current=dz>0; setInside(dz>0); }
     const passing=Math.abs(dx)<1.5 && Math.abs(dz)<3;
 
     const angle=(manual || passing)?Math.PI*.51:0;
@@ -38,9 +40,6 @@ export default function GardenTerrace({enabled,reduced,evening,compact,children}
       <mesh position={[1.04,1.72,0]}><boxGeometry args={[2.08,3.44,.095]}/><meshStandardMaterial map={oak} color="#af8d67"/></mesh>
       {[-1,1].map(side=><Beam key={side} at={[1.83,1.33,side*.085]} size={[.23,.045,.1]} color="#c49a57"/>)}
     </group>
-    <ActionLabel enabled={enabled} position={[1.5,1.65,.35]}><button aria-pressed={manual} onClick={toggle}>{manual?"Release door":"Hold door open"}</button></ActionLabel>
-    <group ref={landscape}>
-      <Suspense fallback={null}><TerraceLandscape compact={compact} evening={evening} reduced={reduced}/><CourtyardProjects/>{children}</Suspense>
-    </group>
+    <ActionLabel enabled={enabled && inside} position={[1.5,1.65,.35]}><button aria-pressed={manual} onClick={toggle}>{manual?"Release door":"Hold door open"}</button></ActionLabel>
   </group>;
 }

@@ -20,13 +20,7 @@ export const interactiveStands: Record<"map"|"book"|"projector"|"telephone", [nu
 const standPositions = Object.values(interactiveStands);
 export function safeHousePosition(x: number, z: number) {
   if (Math.abs(x-5)<.78 && z < -36 && z > -39) return true;
-  if (x>1.5 && x<8.5 && z < -38.1 && z > -44.4) {
-    if (x<3.4 && z < -41.2 && z > -44.1) return false;
-    // Terracotta planters at the outer corners of the paved terrace.
-    if (Math.hypot(x-8.16,z+43.46)<.62 || Math.hypot(x-1.86,z+44.31)<.72 ||
-        Math.hypot(x-2.46,z+44.46)<.5) return false;
-    return ![-1,-6].some(offset => Math.abs(z-(-37.7+offset))<.31 && Math.abs(Math.abs(x-5)-2.9)<.31);
-  }
+  if (x>-6 && x<9 && z < -38.1 && z > -60) return true;
   for (const [cx,,cz] of standPositions) {
     if (Math.abs(x-cx)<1 && z>cz-.65 && z<cz+1.25) return false;
   }
