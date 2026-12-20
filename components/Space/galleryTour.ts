@@ -7,10 +7,10 @@ export const exhibitOrder = mounts.map(m => m.index).reverse();
 export const exhibitNumber = (id: number) => String(exhibitOrder.indexOf(id) + 1).padStart(2, "0");
 
 export type TourStop =
-  | { kind: "courtyard" | "entry" | "hall" | "contact" }
+  | { kind: "entry" | "hall" | "contact" }
   | { kind: "project"; id: number };
 
-export const tour: TourStop[] = [{kind:"courtyard"}, {kind:"entry"}];
+export const tour: TourStop[] = [{kind:"entry"}];
 for (const id of exhibitOrder) {
   tour.push({kind:"project", id});
   if (id === 5) tour.push({kind:"hall"});

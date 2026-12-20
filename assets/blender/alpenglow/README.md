@@ -1,6 +1,8 @@
 # Alpenglow and the project house
 
-Open [Alpenglow.blend](Alpenglow.blend) in Blender 5.2 or newer. The **Portfolio house** collection contains the gallery building on the same site as the web version. The base scene also includes the valley, lake with wave shape keys, trees, cabins, a rigged rabbit and a sample of the meadow. Image textures are packed.
+Open [Alpenglow.blend](Alpenglow.blend) in Blender 5.2 or newer. The camera starts behind the rabbit looking down the stone path. Enable the **Portfolio house** collection in the Outliner to edit the interior. It is hidden in the valley view. The base scene also includes the lake with wave shape keys, trees, cabins and a sample of the meadow. Image textures are packed.
+
+[Portal.blend](Portal.blend) contains the individual pavers, arch blocks, brass inlay and hinged oak doors. The web version uses [portal.glb](../../../public/alpenglow/models/portal.glb) with six material batches. The procedural light, particles and view into the room run in [portal.js](../../../components/Space/alpenglow/portal.js). For a fresh procedural export, move both portal files somewhere safe and run `blender --background --factory-startup --python-exit-code 1 --python scripts/alpenglow-portal.py`. This regenerates the model from [site.js](../../../components/Space/alpenglow/site.js) and the Python geometry definitions. Export hand edits separately to preserve them.
 
 The starter's eight editable sources are [Rabbit](Rabbit.blend), [Cabin](Cabin.blend), [Cabin doors](CabinDoors.blend), [Fir](Fir.blend), [Boat](Boat.blend), [Zipline](Zipline.blend), [Shop](Shop.blend) and [Vines](Vines.blend). The boat, zipline, shop, cabin doors and vines are separate from the base scene. The web app assembles the interactive objects, gallery displays, entrance door and glass hall at runtime.
 

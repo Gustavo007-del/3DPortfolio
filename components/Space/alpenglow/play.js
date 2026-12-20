@@ -1,4 +1,4 @@
-import {houseBarrier} from './site.js'
+import {portalBarrier,ridge,portal} from './site.js'
 import * as THREE from 'three'
 import {height, floorHeight, cabinAt, cabins, insideCabin, clamp, mix, collisions} from './world.js'
 import {heading} from './zipline-path.js'
@@ -79,16 +79,16 @@ export function play(camera,rabbit,trees,onQuality,root,signal) {
     hero.rotation.y=heading
     vel.set(0,0)
     if(!resetView)return
-    yaw=camera.aspect<.68?.116:0
-    pitch=.14
-    zoom=actual=5.1
+    yaw=0
+    pitch=.155
+    zoom=actual=4.35
     $('zoom').value=zoom
     root.host.classList.remove('hide')
     hints.classList.remove('dim')
     hideAt=Infinity
   }
   const controls={
-    update,place,stop,clear,axes,reset,rooted:false,ride:null,doors:[],
+    update,place,stop,clear,axes,reset,rooted:false,ride:null,doors:[],following:false,
     face(x,z){
       const p=hero.position
       yaw=Math.atan2(p.x-x,p.z-z)
@@ -102,10 +102,11 @@ export function play(camera,rabbit,trees,onQuality,root,signal) {
   }
   function reset(){
     if(controls.rooted||controls.ride)return
-    place({x:0,z:0,yaw:-1.18},true)
+    stop()
+    place(ridge,true)
     controls.onReset?.()
   }
-  reset()
+  place(ridge,true)
   const toggle=()=>{
     if(panel.open)panel.close()
     else{
@@ -139,7 +140,8 @@ export function play(camera,rabbit,trees,onQuality,root,signal) {
   const jump=()=>{if(!controls.rooted && !controls.ride && air===0)vertical=5.32}
   $('jump').onpointerdown=jump
   listen(window,'keydown',e=>{
-    if(root.host.hidden || root.querySelector('dialog[open]') || e.ctrlKey || e.altKey || e.metaKey || e.isComposing)return
+    if(root.host.hidden || controls.rooted || root.querySelector('dialog[open]') || e.ctrlKey || e.altKey || e.metaKey || e.isComposing)return
+    if(controls.following && e.code==='Escape'){stop();return}
     if(e.code==='Space' && e.target.tagName==='BUTTON')return
     if(['Space','ArrowUp','ArrowDown','ArrowRight','ArrowLeft'].includes(e.code))e.preventDefault()
     keys.add(e.code)
@@ -164,6 +166,7 @@ export function play(camera,rabbit,trees,onQuality,root,signal) {
   let drag=null
   el.onpointerdown=e=>{
     if(drag || e.button!==0)return
+    controls.following=false
     el.setPointerCapture(e.pointerId)
     drag=e
   }
@@ -181,6 +184,7 @@ export function play(camera,rabbit,trees,onQuality,root,signal) {
   }
   const joy=$('joystick'), held=new Set()
   function stop(){
+    controls.following=false
     keys.clear()
     if(drag && el.hasPointerCapture(drag.pointerId))el.releasePointerCapture(drag.pointerId)
     drag=null
@@ -207,6 +211,14 @@ export function play(camera,rabbit,trees,onQuality,root,signal) {
   }
   function walk(dt,time) {
     axes()
+    if(input.lengthSq())controls.following=false
+    if(controls.following){
+      const p=hero.position
+      const targetYaw=Math.atan2(p.x-portal.x,Math.max(.12,p.z-portal.z))
+      yaw+=Math.atan2(Math.sin(targetYaw-yaw),Math.cos(targetYaw-yaw))*(1-Math.exp(-dt*9))
+      pitch=mix(pitch,.155,1-Math.exp(-dt*6))
+      input.set(Math.sin(yaw-targetYaw),-Math.cos(yaw-targetYaw))
+    }
     if(controls.rooted)input.set(0,0)
     const running=down('ShiftLeft','ShiftRight')||stick.length()>.88
     input.multiplyScalar(running?9:4.1)
@@ -277,9 +289,15 @@ export function play(camera,rabbit,trees,onQuality,root,signal) {
     let reach=range
     for(let i=.16;i<range;i+=.14) {
       const x=p.x+dx*i,z=p.z+dz*i
+      // When orbiting just outside the arch keep the preview behind the rabbit.
+      if(Math.abs(x-portal.x)<portal.radius && Math.abs(p.z-portal.z)>.3 &&
+          (z-portal.z)*(p.z-portal.z)<0 && ground+i*Math.sin(tilt)<portal.y+2.7){
+        reach=Math.max(.32,i-.17)
+        break
+      }
       const h=cabins[cabinAt(x,z)]
       const ceiling=h && ground+.322+air*.56+i*Math.sin(tilt)>h[5]+2.17*h[3]-.08
-      if(houseBarrier(x,z,.12)||ceiling||insideCabin(x,z,.12,controls.doors)||shopWall(x,z,.12)){reach=Math.max(.32,i-.17);break}
+      if(portalBarrier(x,z,.12)||ceiling||insideCabin(x,z,.12,controls.doors)||shopWall(x,z,.12)){reach=Math.max(.32,i-.17);break}
       if(hitsTree(x,z)){reach=Math.max(.65,i-.17);break}
     }
     actual=Math.min(reach,mix(actual,reach,1-Math.exp(-dt*7)))

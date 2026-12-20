@@ -11,11 +11,11 @@ import {buildBoat,createBoat} from './boat.js'
 import {buildShop,createShop} from './shop.js'
 import {cabinDoors} from './doors.js'
 import {createMap} from './map.js'
-import {nearHouse, outsideDoor, door} from './site.js'
+import {buildPortal, guidePortal} from './portal.js'
 import {hud} from './hud.js'
 
 // Reuse the starter's world and lighting in the portfolio's R3F render loop.
-export async function start({parent,renderer,camera,host,setDpr,enter,signal}) {
+export async function start({parent,renderer,camera,host,veil,setDpr,enter,signal}) {
   const scene=new THREE.Group()
   scene.name='Alpenglow'
   const root=host.shadowRoot || host.attachShadow({mode:'open'})
@@ -30,7 +30,7 @@ export async function start({parent,renderer,camera,host,setDpr,enter,signal}) {
   scene.add(sun,sun.target,new THREE.HemisphereLight(0xfff8f0,0xe2ce98,1.55))
   const uniforms={
     sun:u(lightDir),bunny:u(new THREE.Vector3()),clock:u(0),cabinMask:u(new THREE.Vector4()),
-    shadowTex:u(null),shadowMat:u(sun.shadow.matrix),seeds:u(randomTexture())
+    shadowTex:u(null),shadowMat:u(sun.shadow.matrix),seeds:u(randomTexture()),inGallery:u(false)
   }
   const loader=new THREE.TextureLoader()
   const maps=Object.entries({grassMap:'grass_ground.jpg',leaves:'leafy_grass.jpg',gravel:'rock_ground.jpg',mountainMap:'granite.webp',rock:'rocky_terrain.jpg'})
@@ -44,13 +44,14 @@ export async function start({parent,renderer,camera,host,setDpr,enter,signal}) {
   const zipline=house.then(({timber})=>buildZipline(scene,timber))
   const boat=house.then(({timber})=>buildBoat(scene,timber,uniforms))
   const shop=house.then(({timber})=>buildShop(scene,timber,uniforms.seeds))
+  const portal=buildPortal(scene,uniforms.bunny)
   await new Promise(done=>setTimeout(done,20))
   uniforms.field=u(buildWorld())
   const trees=generateTrees()
   const forest=woods(scene,uniforms,trees)
   await new Promise(done=>setTimeout(done,25))
   uniforms.shade=u(sunlight(trees))
-  const [{update:updateHuts},drawZipline,drawBoat,rabbit,updateTrees]=await Promise.all([house,zipline,boat,animal,forest,shop,range,...maps])
+  const [{update:updateHuts},drawZipline,drawBoat,rabbit,updateTrees,model]=await Promise.all([house,zipline,boat,animal,forest,portal,shop,range,...maps])
   scene.add(rabbit.root)
   sky(scene,uniforms)
   const terrain=hills(scene,uniforms)
@@ -63,6 +64,7 @@ export async function start({parent,renderer,camera,host,setDpr,enter,signal}) {
   function dispose(){
     scene.removeFromParent()
     reflect.dispose()
+    model.dispose()
     sun.shadow.dispose()
     const assets=new Set()
     scene.traverse(o=>{
@@ -112,22 +114,15 @@ export async function start({parent,renderer,camera,host,setDpr,enter,signal}) {
     getPlayers:()=>[{id:'solo',name:'Rabbit',self:true,color:'#ffdfa2',...controls.pose(),yaw:controls.yaw}]})
   signal.addEventListener('abort',()=>{map.dispose();root.replaceChildren();parent.fog=null})
   $('map-button').onclick=map.open
-  const galleryButton=$('gallery-button'), entrance=$('enter-gallery')
-  const visit=atDoor=>{
-    if(!playing || controls.ride)return
-    controls.stop()
-    enter(atDoor)
-  }
-  galleryButton.onclick=()=>visit(false)
-  entrance.onclick=()=>visit(true)
+  const gateway=guidePortal({model,root,camera,rabbit,controls,enter,veil,signal})
   window.addEventListener('keydown',e=>{
-    if(!playing || host.hidden || e.repeat || e.isComposing || e.ctrlKey || e.altKey || e.metaKey)return
+    if(!playing || gateway.busy || host.hidden || e.repeat || e.isComposing || e.ctrlKey || e.altKey || e.metaKey)return
     if(e.code==='KeyM' && map.dialog.open)return map.close()
     if(root.querySelector('dialog[open]'))return
     if(e.code==='KeyM')map.open()
     else if(e.code==='KeyG')launch.drive()
     else if(e.code==='KeyE'){
-      if(!entrance.hidden)visit(true)
+      if(!$('enter-gallery').hidden)gateway.follow()
       else if(!$('zipline').hidden)line.board()
       else if(!$('boating').hidden)launch.use()
       else if(!$('shop-open').hidden)store.use()
@@ -142,28 +137,24 @@ export async function start({parent,renderer,camera,host,setDpr,enter,signal}) {
     controls.stop()
     host.classList.remove('hide')
     rabbit.root.visible=active
+    uniforms.inGallery.value=!active
+    model.arch.visible=active
     resize()
-    if(active){
-      controls.place(outsideDoor,true)
-      controls.face(door.x,door.z)
-    }
+    if(active)gateway.restore()
   }
-  function draw(elapsed,active,evening){
+  function draw(elapsed,active,evening,house){
     mode(active)
     if($('panel').open || document.hidden)return
+    if(house && playing)model.capture(renderer,parent,house)
     const dt=Math.min(.07,elapsed)
     time+=dt
     line.update()
     launch.update(dt,time)
     if(playing){
-      controls.update(dt,time)
+      gateway.update(dt,time)
       doors.update()
       store.update()
-      const {x,z}=rabbit.root.position
-      const riding=!!controls.ride, hideEntrance=riding || !nearHouse(x,z)
-      if(entrance.hidden!==hideEntrance)entrance.hidden=hideEntrance
-      if(galleryButton.disabled!==riding)galleryButton.disabled=riding
-    }
+    }else gateway.arrive(dt)
     const p=playing?rabbit.root.position:camera.position
     sun.intensity=playing?4.7:4.7-evening*3.4
     updateHuts(controls.doors,p,uniforms.cabinMask.value)
@@ -174,7 +165,7 @@ export async function start({parent,renderer,camera,host,setDpr,enter,signal}) {
     sun.target.position.set(Math.round(p.x),Math.round(p.y),Math.round(p.z))
     sun.position.copy(sun.target.position).addScaledVector(lightDir,65)
     reflect(camera,time)
-    if(automatic && time>2 && elapsed<.35) {
+    if(automatic && !gateway.busy && time>2 && elapsed<.35) {
       seconds+=elapsed
       frames++
       if(seconds>3.5){

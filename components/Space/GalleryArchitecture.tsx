@@ -7,7 +7,7 @@ import { toHouse } from "./alpenglow/world";
 import { site } from "./alpenglow/site";
 import { applyHouseMaterials } from "./houseMaterials";
 
-export default function GalleryArchitecture({inside}:{inside:boolean}) {
+export default function GalleryArchitecture() {
   const { scene } = useGLTF("/models/house-gallery/living-room-open.glb");
   useEffect(() => {
     // Open the centre bay of the studio window onto the adjoining glass hall.
@@ -54,6 +54,6 @@ export default function GalleryArchitecture({inside}:{inside:boolean}) {
   // Cached useGLTF assets remain shared across route mounts; R3F must not dispose them.
   return <>
     <primitive object={scene} dispose={null} />
-    {inside && ROOMS.map(room => <pointLight key={room.name} position={[room.x * HOUSE_SCALE, 5.3, room.z * HOUSE_SCALE]} color="#ffe8cd" intensity={24*site.scale**2} distance={16*site.scale} decay={2} />)}
+    {ROOMS.map(room => <pointLight key={room.name} position={[room.x * HOUSE_SCALE, 5.3, room.z * HOUSE_SCALE]} color="#ffe8cd" intensity={24*site.scale**2} distance={16*site.scale} decay={2} />)}
   </>;
 }

@@ -449,6 +449,90 @@ dialog{margin:auto}
 #gallery-button:disabled{opacity:.55;cursor:default}
 #view{touch-action:none}
 @media(max-width:420px){.brand{font-size:19px}#meadow-tools button{padding-inline:10px}}
+#ridge-intro{
+  position:absolute;left:6.2vw;top:46%;transform:translateY(-50%);max-width:34vw;
+  opacity:0;visibility:hidden;transition:opacity .4s,visibility .4s;
+  text-shadow:0 2px 20px #0b1b19a6;
+}
+#app.opening #ridge-intro{opacity:1;visibility:visible}
+#app::before{
+  content:"";position:absolute;inset:0;pointer-events:none;z-index:1;opacity:0;transition:opacity .65s;
+  background:linear-gradient(90deg,#0c1c22a6,#0c1b2166 22%,transparent 47%);
+}
+#app.opening::before{opacity:1}
+#hud{position:absolute;z-index:2}
+:host(.hide) #app::before,:host(.crossing) #app::before,:host(.crossing) #hud{opacity:0}
+:host(.crossing) #view{cursor:default}
+#ridge-intro small{
+  display:flex;gap:12px;align-items:center;font:500 clamp(10px,.8vw,13px)/1.4 var(--font-mono),monospace;
+  letter-spacing:.19em;color:#ffdfaa;text-transform:uppercase
+}
+#ridge-intro small:before{content:"";display:block;height:1px;width:33px;background:currentColor}
+#ridge-intro h1{font:400 min(5.8vw,10.8vh)/1 var(--font-display),Georgia,serif;letter-spacing:-.06em;margin:22px 0}
+#ridge-intro h1 span{display:block;overflow:hidden;margin:-.12em;padding:.11em}
+#ridge-intro h1 b,#ridge-intro h1 i{display:block;font-weight:400}
+#ridge-intro h1 i{color:#ffe1aa;letter-spacing:-.066em}
+#ridge-intro p{font:400 clamp(14px,1.15vw,19px)/1.55 var(--font-body),Georgia,serif;margin:0 0 24px}
+#walk{display:flex;gap:13px;align-items:center;font-size:14px;font-weight:600;letter-spacing:.01em;text-shadow:inherit}
+#walk span{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#ffe3ac;color:#24322a;transition:transform .3s}
+#walk:hover span{transform:translate(3px,-3px)}
+#portal-label{
+  position:absolute;left:0;top:0;white-space:nowrap;color:#fff3d7;min-height:42px;padding:0 4px;
+}
+#portal-label span{display:flex;align-items:center;gap:9px;background:linear-gradient(125deg,#212e28ed,#25372bd9);padding:10px 15px;
+  border:1px solid #ffe4b08f;border-radius:32px;font:500 12px/1.3 "Segoe UI",Arial,sans-serif;letter-spacing:.02em;
+  box-shadow:0 4px 20px #12231a55;transition:background .25s}
+#portal-label:hover span{background:#18291f}
+#portal-label span:before{content:"";height:7px;width:7px;transform:rotate(45deg);background:#ffe2a0;box-shadow:0 0 11px #ffd277}
+#portal-label:after{content:"";position:absolute;top:calc(100% - 1px);left:50%;height:2vh;width:1px;background:linear-gradient(#ffebc9,#ffebc955)}
+#enter-gallery{animation:notice .35s ease-out both}
+#app:has(dialog[open]) :is(#portal-label,#ridge-intro),:host(.noHints) #portal-label{visibility:hidden}
+@keyframes rise{from{transform:translateY(110%) rotate(3deg);opacity:0}to{transform:none;opacity:1}}
+@keyframes notice{from{opacity:0;transform:translateY(10px) scale(.94)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:no-preference){
+  .opening #ridge-intro small{animation:notice .65s .1s both}
+  .opening #ridge-intro h1 b,.opening #ridge-intro h1 i{animation:rise 1s .16s cubic-bezier(.19,1,.22,1) both}
+  .opening #ridge-intro h1 i{animation-delay:.32s}
+  .opening #ridge-intro p{animation:notice .8s .63s both}
+  .opening #ridge-intro #walk{animation:notice .8s .79s both}
+  #portal-label span{animation:notice .5s .12s both}
+  .opening #portal-label span{animation-delay:1.08s}
+}
+@media(prefers-reduced-motion:reduce){#enter-gallery{animation:none}}
+@media(min-aspect-ratio:1/1) and (max-aspect-ratio:3/2) {
+  #ridge-intro{left:4vw;max-width:27vw}
+  #ridge-intro h1{font-size:5.25vw}
+}
+@media(max-aspect-ratio:1/1){
+  #app::before{background:linear-gradient(#0c1e26a6 0%,#0c1e2673 27%,transparent 47%)}
+  #ridge-intro{top:max(128px,14%);left:0;max-width:none;width:100%;transform:none;text-align:center}
+  #ridge-intro small,#hud #walk{display:none}
+  #ridge-intro h1{font-size:clamp(27px,8.7vw,5.3vh);margin:0 0 7px}
+  #ridge-intro h1 span,#ridge-intro h1 b,#ridge-intro h1 i{display:inline-block}
+  #ridge-intro p{font-size:clamp(12px,3.4vw,16px);margin:0}
+  #portal-label span{padding:9px 12px;font-size:12px}
+}
+@media(max-height:650px) and (min-aspect-ratio:1/1){
+  #ridge-intro{top:49%;max-width:34vw}
+  #ridge-intro small,#hud #walk{display:none}
+  #ridge-intro h1{font-size:min(5vw,10vh);margin:8px 0}
+  #ridge-intro p{font-size:13px;max-width:23ch;margin:0}
+  #portal-label span{font-size:11px;padding:7px 10px}
+}
+@media(max-height:790px) and (max-aspect-ratio:1/1){
+  #north{width:42px;height:42px;top:64px}
+  #meadow-tools{top:64px}
+  #ridge-intro{top:max(112px,16.5%)}
+  #ridge-intro p{display:none}
+}
+@media(min-aspect-ratio:2/3) and (max-aspect-ratio:1/1){
+  #ridge-intro{top:max(120px,12%)}
+  #ridge-intro h1{font-size:min(5.3vw,4.3vh)}
+  #ridge-intro p{display:none}
+}
+@media(max-height:520px) and (min-aspect-ratio:1/1){#instructions{display:none}}
+@media(max-height:650px) and (max-aspect-ratio:1/1){.opening #portal-label{visibility:hidden}}
+@media(max-height:540px) and (max-aspect-ratio:1/1){#ridge-intro{display:none}}
 </style><div id="app"><div id="view"></div><div id="veil"></div>
       <div id="hud">
                 <header>
@@ -465,6 +549,13 @@ dialog{margin:auto}
             </button>
           </div>
         </header>
+        <section id="ridge-intro" aria-labelledby="ridge-title">
+          <small>Full-stack developer</small>
+          <h1 id="ridge-title"><span><b>Beyond</b></span> <span><i>the meadow.</i></span></h1>
+          <p>Follow the stones to explore my work.</p>
+          <button id="walk"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg></span>Walk the path</button>
+        </section>
+        <button id="portal-label" hidden><span>Project gallery</span></button>
         <div id="instructions">
           <span><b class="key-group"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></b>Move</span>
           <span><kbd>Shift</kbd>Sprint</span>
@@ -502,12 +593,12 @@ dialog{margin:auto}
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V4l10-2v20L4 20h16V4h-6M10.5 12v1"/></svg>
           <span>Open doors</span><kbd>E</kbd>
         </button>
-        <button class="interaction" id="enter-gallery" hidden>Enter gallery <kbd>E</kbd></button>
+        <button class="interaction" id="enter-gallery" aria-keyshortcuts="E" hidden>Step through <kbd>E</kbd></button>
         <nav id="meadow-tools" aria-label="Explore the valley">
           <button id="map-button" title="Valley map (M)" aria-haspopup="dialog" aria-controls="valley-map">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2.5 5.5 6-2.5 7 2.5 6-2.5v15.5l-6 2.5-7-2.5-6 2.5zM8.5 3v15.5m7-13V21"/></svg>Map
           </button>
-          <button id="gallery-button">Project house ↗</button>
+          <button id="gallery-button">Projects ↗</button>
         </nav>
         <div id="touch"><div id="joystick"><i></i></div>
           <button class="circle" id="jump" aria-label="Jump"><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
@@ -529,7 +620,7 @@ dialog{margin:auto}
             <dt>Look around</dt><dd>Drag</dd>
             <dt>Zoom</dt><dd>Scroll</dd>
             <dt>Valley map</dt><dd>M</dd>
-            <dt>Cabin doors, zipline or shop</dt><dd>E</dd>
+            <dt>Portal, cabin doors, zipline or shop</dt><dd>E</dd>
             <dt>Board or leave boat</dt><dd>E</dd>
             <dt>Drive boat · steer</dt><dd>G · WASD</dd>
             <dt>Hide controls</dt><dd>H</dd>

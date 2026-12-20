@@ -1,4 +1,4 @@
-import {site,halfWidth,halfDepth,houseBarrier,houseTransform} from './site.js'
+import {site,halfWidth,halfDepth,portal,portalBarrier,houseTransform,pathY} from './site.js'
 import * as THREE from 'three'
 import {deckFloor,stationBarrier} from './zipline-path.js'
 import {onDock,dock,dockBarrier} from './dock.js'
@@ -62,6 +62,11 @@ export const houseMatrix=houseTransform(floor)
 export const toHouse=houseMatrix.clone().invert()
 export function elevation(x,z) {
   let y=relief(x,z)
+  const run=z-portal.z
+  if(Math.abs(x-portal.x)<5 && run>-5 && run<portal.run+4){
+    const edge=Math.max(Math.abs(x-portal.x)-2,-run-1,run-portal.run-1)
+    y=mix(pathY(z),y,smooth(0,3,edge))
+  }
   for(const h of cabins){
     if(Math.abs(h[0]-x)>9 || Math.abs(h[1]-z)>9)continue
     const d=Math.hypot(x-h[0],z-h[1])
@@ -132,7 +137,7 @@ export function generateTrees() {
   }
   for(const p of [[-17,-16,12,0],[-18.2,-13,9,1],[-15,-21,10.7,2],[19,-22,10.3,0],[22,-20,13,1],[22,-25,8,2],
     [-8.1,1.1,10,0],[-12,4,12,1],[37,-58,6,1],[-32,-38,6.8,2],[-31,-69,5,0]])put(...p)
-  return trees.filter(t=>!houseBarrier(t.x,t.z,1))
+  return trees.filter(t=>Math.abs(t.x-site.x)>halfWidth+1 || Math.abs(t.z-site.z)>halfDepth+1)
 }
 // Horizontal coordinates in metres, relative to the middle of the sill.
 export function doorway(id,x,z){
@@ -161,6 +166,9 @@ export function cabinAt(x,z){
   return -1
 }
 export function floorHeight(x,z){
+  const run=z-portal.z
+  if(run>-.26 && run<portal.run+.45 && Math.abs(x-portal.x)<portal.width/2)
+    return pathY(z)+.075
   if(onDock(x,z))return dock.y
   const step=shopStep(x,z)
   if(step!==undefined)return step
@@ -205,7 +213,7 @@ export function collisions(trees) {
   }
   function clear(x,z,doors) {
     return Math.abs(x)<282 && Math.abs(z)<282 && (height(x,z)>.044 || onDock(x,z)) &&
-      !houseBarrier(x,z) && !insideCabin(x,z,.23,doors) && !hitsTree(x,z) && !stationBarrier(x,z) && !dockBarrier(x,z) && !shopWall(x,z)
+      !portalBarrier(x,z) && !insideCabin(x,z,.23,doors) && !hitsTree(x,z) && !stationBarrier(x,z) && !dockBarrier(x,z) && !shopWall(x,z)
   }
   return {hitsTree,clear}
 }

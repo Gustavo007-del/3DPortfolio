@@ -1,4 +1,4 @@
-import {site,door,halfWidth,halfDepth} from './site.js'
+import {portal,ridge} from './site.js'
 import { cabins, clamp, height, lake, mix, noise, random, smooth } from './world.js'
 import {launch,landing} from './zipline-path.js'
 import {dock} from './dock.js'
@@ -99,7 +99,7 @@ function drawTerrain(trees) {
   const chart = overview.getContext('2d')
   chart.drawImage(plate,0,0)
   paintTrees(chart,0,0,size,size/span)
-  const landmarks = [cabins.map(([x,z]) => ({x,z})), woods, shore, [door]]
+  const landmarks = [cabins.map(([x,z]) => ({x,z})), woods, shore, [portal]]
   return {plate, overview, paintTrees, landmarks}
 }
 
@@ -233,7 +233,7 @@ export function createMap({root,trees, getPlayers, getBoat, onFace, onOpen}) {
           <div>${icon('cabin')}Cabin<span></span></div>
           <div>${icon('pine')}Tree<span></span></div>
           <div>${icon('lake')}Lakeshore<span></span></div>
-          <div>${icon('cabin')}Gallery<span></span></div>
+          <div>${icon('cabin')}Gallery portal<span></span></div>
         </div>
       </section>
     </div>`
@@ -375,15 +375,6 @@ export function createMap({root,trees, getPlayers, getBoat, onFace, onOpen}) {
     ctx.restore()
     label('Dock',dock.x-23/unit(),dock.z-5/unit(),true)
     label('Alpine Lake', lake.x,lake.z+3,true)
-    ctx.save()
-    ctx.fillStyle='#663f27'
-    ctx.strokeStyle='#fff4cc'
-    ctx.fillRect(sx(site.x-halfWidth),sz(site.z-halfDepth),2*halfWidth*unit(),2*halfDepth*unit())
-    ctx.beginPath()
-    ctx.arc(sx(door.x),sz(door.z),3,0,Math.PI*2)
-    ctx.stroke()
-    ctx.restore()
-    label('Gallery',site.x-23/unit(),site.z+halfDepth+13/unit())
     if(unit()>1.4) label('High Meadow', 6,56)
     label('West Wood', -190,-31)
     if (side > 400 || zoom > 1.2) label('South Ridge', 26,227)
@@ -403,6 +394,24 @@ export function createMap({root,trees, getPlayers, getBoat, onFace, onOpen}) {
     ctx.stroke()
     ctx.restore()
     label('Shop',shop.x+30/unit(),shop.z+4/unit())
+    ctx.save()
+    ctx.strokeStyle='#714525'
+    ctx.fillStyle='#ffda86'
+    ctx.lineWidth=2
+    ctx.beginPath()
+    ctx.moveTo(sx(ridge.x),sz(ridge.z))
+    ctx.lineTo(sx(portal.x),sz(portal.z))
+    ctx.stroke()
+    ctx.translate(sx(portal.x),sz(portal.z))
+    ctx.beginPath()
+    ctx.arc(0,-4,5,Math.PI,0)
+    ctx.lineTo(5,3)
+    ctx.lineTo(-5,3)
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+    ctx.restore()
+    label('Portal',portal.x-35/unit(),portal.z-14/unit())
     const distance = [100,50,20,10,5,2,1].find(m => m*unit() < side*.2)
     const scale = el('.vm-bar')
     scale.textContent = distance + ' m'

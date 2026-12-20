@@ -1,4 +1,4 @@
-"""Build an editable scene from web geometry and the three standalone Blender models.
+"""Build an editable scene from web geometry and the standalone Blender models.
 Run with background Blender from the project directory, with Node.js on PATH.
 """
 import bpy
@@ -13,7 +13,8 @@ root=Path(__file__).resolve().parents[1]
 out=root/'assets'/'blender'/'alpenglow'
 models=root/'public'/'alpenglow'/'models'
 textures=root/'public'/'alpenglow'/'textures'
-if (out/'Alpenglow.blend').exists(): raise FileExistsError('Move your edited Alpenglow.blend before rebuilding.')
+output=(root/'build' if '--staging' in sys.argv else out)/'Alpenglow.blend'
+if output.exists(): raise FileExistsError('Move your edited Alpenglow.blend before rebuilding.')
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene=bpy.context.scene
 scene.name="Alpenglow | Alpine valley"
@@ -239,7 +240,14 @@ def models_in_valley():
             for part in variants[roof].all_objects:editable.objects.link(part.copy())
             place(editable,houses,(x,-z,y-.025),a,s)
     rabbit=library('Rabbit')
-    place(rabbit,hero,(0,0,layout['spawn']+.013),math.pi-1.18)
+    ridge=layout['ridge']
+    place(rabbit,hero,(ridge['x'],-ridge['z'],layout['spawn']+.013),math.pi+ridge['yaw'])
+    gate=layout['portal']
+    entrance=collection('08  •  Gallery portal')
+    with bpy.data.libraries.load(str(out/'Portal.blend'),link=False) as (src,dst):
+        dst.collections=list(src.collections)
+    for part in dst.collections:
+        place(part,entrance,(gate['x'],-gate['z'],gate['y']),0)
     fir=library('Fir')
     far=read('trees',7)
     near=(far[:,0]**2+(far[:,2]-4.8)**2<37**2)&(far[:,4]!=2)
@@ -314,8 +322,9 @@ def setup_view():
     data.angle_y=math.radians(46)
     data.clip_start=.052
     data.clip_end=3000
-    cam.location=(0,-math.cos(.34)*5.1,layout['spawn']+.322+5.1*math.sin(.34))
-    cam.rotation_euler=(math.pi/2-.14,0,0)
+    ridge=layout['ridge']
+    cam.location=(ridge['x'],-ridge['z']-math.cos(.355)*4.35,layout['spawn']+.322+4.35*math.sin(.355))
+    cam.rotation_euler=(math.pi/2-.155,0,0)
     scene.camera=cam
     for screen in bpy.data.screens:
         for area in screen.areas:
@@ -330,7 +339,7 @@ def setup_view():
                 space.shading.show_cavity=True
                 space.overlay.show_overlays=False
                 space.region_3d.view_distance=6
-                space.region_3d.view_location=(0,0,layout['spawn']+.45)
+                space.region_3d.view_location=(ridge['x'],-ridge['z'],layout['spawn']+.45)
                 space.region_3d.view_rotation=cam.rotation_euler.to_quaternion()
                 space.region_3d.view_perspective='CAMERA'
                 space.region_3d.view_camera_zoom=14
@@ -360,6 +369,8 @@ def build(folder):
         if not ob.parent: ob.matrix_world=transform@ob.matrix_world
         for col in list(ob.users_collection): col.objects.unlink(ob)
         gallery.objects.link(ob)
+    gallery.hide_render=True
+    gallery.hide_viewport=True
     aerial_perspective()
     setup_view()
     bpy.context.view_layer.update()
@@ -369,9 +380,9 @@ def build(folder):
             assert img.packed_file, img.name
     scene.frame_set(1)
     bpy.context.preferences.filepaths.save_version=0
-    bpy.ops.wm.save_as_mainfile(filepath=str(out/'Alpenglow.blend'),compress=True)
+    bpy.ops.wm.save_as_mainfile(filepath=str(output),compress=True)
 
-if '--' in sys.argv:
+if '--' in sys.argv and '--staging' not in sys.argv:
     build(Path(sys.argv[sys.argv.index('--')+1]).resolve())
 else:
     with tempfile.TemporaryDirectory() as tmp:

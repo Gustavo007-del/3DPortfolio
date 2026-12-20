@@ -2,7 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Vector3} from 'three'
 import {buildWorld,collisions,generateTrees,height,floorHeight,houseMatrix,toHouse,floor,cabins,insideCabin} from '../components/Space/alpenglow/world.js'
-import {site,door,nearHouse,outsideDoor,houseBarrier} from '../components/Space/alpenglow/site.js'
+import {site,portal,ridge,pathY,nearPortal,portalBarrier,crossesPortal} from '../components/Space/alpenglow/site.js'
+import {arrival} from '../components/Space/alpenglow/portal.js'
+import {readFileSync} from 'node:fs'
 import {shop,nearShop} from '../components/Space/alpenglow/shop-site.js'
 import {dock,dockExit} from '../components/Space/alpenglow/dock.js'
 import {boatCommand,moored,advance,afloat} from '../components/Space/alpenglow/boat-motion.js'
@@ -11,20 +13,50 @@ import {launch,landing,platformPoint,canBoard,rideState,sampleRide,duration,head
 buildWorld()
 const trees=generateTrees()
 const {clear}=collisions(trees)
-test('house, door marker, return point, terrain and walking route agree',()=>{
-  const sill=new Vector3(5,0,-37.7).applyMatrix4(houseMatrix)
-  assert.ok(Math.hypot(sill.x-door.x,sill.z-door.z)<.001)
-  assert.ok(nearHouse(outsideDoor.x,outsideDoor.z))
-  assert.ok(!clear(site.x,site.z) && !clear(door.x,door.z))
-  assert.ok(trees.every(t=>!houseBarrier(t.x,t.z,1)))
-  for(let i=0;i<=200;i++){
-    assert.ok(clear(outsideDoor.x*i/200,outsideDoor.z*i/200))
-  }
+test('the old exterior is walkable while the gallery arrival is inside the original house',()=>{
+  assert.ok(clear(site.x,site.z))
+  assert.ok(arrival.position.z>-37.7 && arrival.position.z<-30)
+  assert.ok(arrival.position.clone().applyMatrix4(houseMatrix).applyMatrix4(toHouse).distanceTo(arrival.position)<.001)
   for(const x of [-9,0,9,18,27])for(const z of [-37,-21,-8,0,10,16]){
     const p=new Vector3(x,0,z).applyMatrix4(houseMatrix)
     assert.ok(Math.abs(height(p.x,p.z)-floor)<.001)
     assert.ok(p.applyMatrix4(toHouse).distanceTo(new Vector3(x,0,z))<.001)
   }
+})
+test('the path, arch and open leaves agree with character movement',()=>{
+  const {x,z,radius}=portal
+  assert.equal(nearPortal(ridge.x,ridge.z),false)
+  assert.equal(nearPortal(x,z+1.5),true)
+  for(let i=0;i<=100;i++){
+    const pz=z+portal.run*i/100
+    for(const dx of [-.56,0,.56]){
+      assert.ok(clear(x+dx,pz))
+      assert.ok(Math.abs(floorHeight(x+dx,pz)-pathY(pz)-.075)<.001)
+      assert.ok(height(x+dx,pz)<floorHeight(x+dx,pz))
+    }
+  }
+  for(const s of [-1,1]){
+    assert.ok(portalBarrier(x+s*(radius+.1),z))
+    assert.ok(portalBarrier(x+s*(radius+.56),z+.74))
+    assert.ok(!clear(x+s*(radius+.1),z))
+    assert.ok(clear(x+2.5*s,z))
+    assert.ok(crossesPortal(x,z+s*.65,x+.2,z-s*.24))
+    assert.ok(!crossesPortal(x+s*2,z+.42,x+s*2,z-.42))
+  }
+  assert.ok(!crossesPortal(x,z+1,x,z+.01))
+  assert.ok(!crossesPortal(x,z,x,z))
+})
+test('the exported portal has a walkable stone path and separate trimmed doors',()=>{
+  const glb=readFileSync(new URL('../public/alpenglow/models/portal.glb',import.meta.url))
+  const json=JSON.parse(glb.toString('utf8',20,20+glb.readUInt32LE(12)))
+  const parts=json.meshes.flatMap(mesh=>mesh.primitives)
+  assert.equal(parts.length,6)
+  const path=parts.find(part=>json.materials[part.material].name==='Flagstones')
+  const {max}=json.accessors[path.attributes.POSITION]
+  assert.ok(max[2]>portal.run && max[2]<portal.run+.6)
+  const hinges=json.nodes.filter(n=>n.name.startsWith('Hinge'))
+  assert.equal(hinges.length,2)
+  for(const hinge of hinges)assert.ok(Math.abs(Math.abs(hinge.translation[0])-portal.radius)<.001)
 })
 test('cabins and shop retain working entrances',()=>{
   const [x,z,a,s]=cabins[0]

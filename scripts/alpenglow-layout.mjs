@@ -3,7 +3,8 @@
 import { writeFileSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import * as THREE from 'three'
-import { houseMatrix, buildWorld, generateTrees, cabins, height, lightDir, random, forest } from '../components/Space/alpenglow/world.js'
+import { houseMatrix, buildWorld, generateTrees, cabins, height, floorHeight, lightDir, random, forest } from '../components/Space/alpenglow/world.js'
+import { ridge, portal } from '../components/Space/alpenglow/site.js'
 import { hills } from '../components/Space/alpenglow/nature.js'
 import { banks } from '../components/Space/alpenglow/forest.js'
 
@@ -36,10 +37,10 @@ const rng=random(741)
 const ground=[]
 // Representative editable grass and wildflowers at the starting camera.
 for(let i=0;i<42800;i++){
-  const x=(rng()-.5)*11,z=rng()*8-4
-  if(x*x+z*z<.13)continue
+  const x=ridge.x+(rng()-.5)*11,z=ridge.z+rng()*11-9
+  if(Math.abs(x-portal.x)<portal.width/2+.04 && z>portal.z-.32 && z<ridge.z+.45)continue
   ground.push(x,height(x,z),z,rng(),rng(),rng())
 }
 write('plants',new Float32Array(ground))
-writeFileSync(join(folder,'scene.json'),JSON.stringify({house:houseMatrix.toArray(),cabins,sun:lightDir.toArray(),spawn:height(0,0)}))
+writeFileSync(join(folder,'scene.json'),JSON.stringify({house:houseMatrix.toArray(),cabins,sun:lightDir.toArray(),ridge,portal,spawn:floorHeight(ridge.x,ridge.z)}))
 

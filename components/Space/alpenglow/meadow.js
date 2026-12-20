@@ -1,4 +1,4 @@
-import {site,halfWidth,halfDepth} from './site.js'
+import {site,halfWidth,halfDepth,portal} from './site.js'
 import * as THREE from 'three'
 import {random} from './world.js'
 import {meshShader,u,optics,groundInfo,groundLight} from './nature.js'
@@ -41,9 +41,12 @@ const plantShader=optics+groundInfo+`
   attribute vec4 plant;
   uniform float radius;
   uniform vec4 cabinMask;
+  uniform bool inGallery;
   bool underFloor(vec2 p){
     vec2 house=p-vec2(${site.x.toFixed(2)},${site.z.toFixed(2)});
-    if(abs(house.x)<${halfWidth+.1} && abs(house.y)<${halfDepth+.1})return true;
+    if(inGallery && abs(house.x)<${halfWidth+.1} && abs(house.y)<${halfDepth+.1})return true;
+    vec2 trail=p-vec2(${portal.x.toFixed(2)},${portal.z.toFixed(2)});
+    if(abs(trail.x)<${portal.width/2+.04} && trail.y>-.32 && trail.y<${portal.run+.45})return true;
     vec2 d=p-cabinMask.xy;
     vec2 local=mat2(cabinMask.z,cabinMask.w,-cabinMask.w,cabinMask.z)*d;
     return abs(local.x)<2.37 && abs(local.y)<3.06;
